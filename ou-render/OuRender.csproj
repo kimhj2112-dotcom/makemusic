@@ -1,0 +1,20 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- OpenUtau 를 화면 없이 돌려 MIDI(가사 포함) → 목소리 WAV 를 만든다.
+       OpenUtau 소스: OPENUTAU_SRC (기본 %USERPROFILE%\tools\OpenUtau-src). build.bat 참고. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>disable</Nullable>
+    <LangVersion>12</LangVersion>
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <SelfContained>true</SelfContained>
+    <SatelliteResourceLanguages>none</SatelliteResourceLanguages>
+    <OpenUtauSrc Condition="'$(OPENUTAU_SRC)' != ''">$(OPENUTAU_SRC)</OpenUtauSrc>
+    <OpenUtauSrc Condition="'$(OpenUtauSrc)' == ''">$(USERPROFILE)\tools\OpenUtau-src</OpenUtauSrc>
+  </PropertyGroup>
+  <ItemGroup>
+    <ProjectReference Include="$(OpenUtauSrc)\OpenUtau.Core\OpenUtau.Core.csproj" />
+    <ProjectReference Include="$(OpenUtauSrc)\OpenUtau.Plugin.Builtin\OpenUtau.Plugin.Builtin.csproj" />
+    <None Include="$(OpenUtauSrc)\runtimes\win-x64\native\**" CopyToOutputDirectory="PreserveNewest" LinkBase="." />
+  </ItemGroup>
+</Project>

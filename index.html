@@ -1,0 +1,302 @@
+<!doctype html>
+<html lang="ko">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#000000">
+  <title>makemusic</title>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><rect width='32' height='32' rx='9' fill='%23e8562a'/><path d='M12 22V9l11-2v13' stroke='%23fff' stroke-width='3' fill='none'/><circle cx='9.5' cy='22' r='3.5' fill='%23fff'/><circle cx='20.5' cy='20' r='3.5' fill='%23fff'/></svg>">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css">
+  <link rel="stylesheet" href="assets/style.css">
+</head>
+<body data-view="home">
+<svg hidden>
+  <symbol id="i-home" viewBox="0 0 20 20"><path class="f" d="M10 2.5 3 8.500V17h5v-5h4v5h5V8.500z"/></symbol>
+  <symbol id="i-create" viewBox="0 0 20 20"><path d="M7 15V6l7-1.5v4"/><circle cx="5" cy="15" r="2" class="f"/><path d="M15 11v6M12 14h6"/></symbol>
+  <symbol id="i-songs" viewBox="0 0 20 20"><path d="M4 4v12M8 4v12M12 4.5l4 11"/></symbol>
+  <symbol id="i-sites" viewBox="0 0 20 20"><circle cx="10" cy="10" r="7"/><path d="M3 10h14M10 3c5 4.5 5 9.5 0 14M10 3c-5 4.5-5 9.5 0 14"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 20 20"><path class="f" d="M3 5h5l2 2h7v9H3z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 20 20"><path d="M4 6h12M8 6V4h4v2M6 6l.7 10h6.6L14 6"/></symbol>
+  <symbol id="i-spark" viewBox="0 0 20 20"><path class="f" d="M8 4l1.6 4.4L14 10l-4.4 1.6L8 16l-1.6-4.4L2 10l4.4-1.6zM15.5 2l.8 2.2 2.2.8-2.2.8-.8 2.2-.8-2.2-2.2-.8 2.2-.8z"/></symbol>
+  <symbol id="i-dice" viewBox="0 0 20 20"><rect x="3.500" y="3.500" width="13" height="13" rx="3"/><circle class="f" cx="7.500" cy="7.500" r="1.300"/><circle class="f" cx="12.500" cy="12.500" r="1.300"/><circle class="f" cx="10" cy="10" r="1.300"/></symbol>
+  <symbol id="i-mix" viewBox="0 0 20 20"><path d="M2 6h3c5 0 5 8 10 8h3M2 14h3c5 0 5-8 10-8h3M15.5 3.5 18 6l-2.5 2.5M15.5 11.5 18 14l-2.5 2.5"/></symbol>
+  <symbol id="i-play" viewBox="0 0 20 20"><path class="f" d="M6 3.5v13L16.5 10z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 20 20"><path class="f" d="M5 4h3.5v12H5zM11.5 4H15v12h-3.5z"/></symbol>
+  <symbol id="i-prev" viewBox="0 0 20 20"><path class="f" d="M4 4h2v12H4zM16 4v12l-9-6z"/></symbol>
+  <symbol id="i-next" viewBox="0 0 20 20"><path class="f" d="M14 4h2v12h-2zM4 4v12l9-6z"/></symbol>
+  <symbol id="i-right" viewBox="0 0 20 20"><path d="m8 5 5 5-5 5"/></symbol>
+  <symbol id="i-left" viewBox="0 0 20 20"><path d="m12 5-5 5 5 5"/></symbol>
+  <symbol id="i-repeat" viewBox="0 0 20 20"><path d="M4 9V6h11M13 3.5 15.5 6 13 8.5M16 11v3H5M7 11.5 4.5 14 7 16.5"/></symbol>
+  <symbol id="i-vol" viewBox="0 0 20 20"><path class="f" d="M3 8v4h3l4 4V4L6 8z"/><path d="M13 7c2 2 2 4 0 6M15.5 5c3 3 3 7 0 10"/></symbol>
+  <symbol id="i-mute" viewBox="0 0 20 20"><path class="f" d="M3 8v4h3l4 4V4L6 8z"/><path d="m13 8 4 4M17 8l-4 4"/></symbol>
+  <symbol id="i-search" viewBox="0 0 20 20"><circle cx="9" cy="9" r="5"/><path d="m13 13 4 4"/></symbol>
+  <symbol id="i-send" viewBox="0 0 20 20"><path d="M3 10 17 3.500 13 17l-3-5.500zM10 11.500 17 3.500"/></symbol>
+  <symbol id="i-down" viewBox="0 0 20 20"><path d="M10 3v10M5.5 8.5 10 13l4.5-4.5M4 16.5h12"/></symbol>
+  <symbol id="i-up" viewBox="0 0 20 20"><path d="M10 13V3M5.5 7.5 10 3l4.5 4.5M4 16.5h12"/></symbol>
+  <symbol id="i-x" viewBox="0 0 20 20"><path d="m5 5 10 10M15 5 5 15"/></symbol>
+</svg>
+
+<aside class="side">
+  <a class="brand" href="./">makemusic</a>
+  <nav aria-label="메뉴">
+    <button data-go="home"><svg><use href="#i-home"/></svg><span>홈</span></button>
+    <button data-go="create"><svg><use href="#i-create"/></svg><span>만들기</span></button>
+    <button data-go="songs"><svg><use href="#i-songs"/></svg><span>내 노래</span></button>
+    <button data-go="sites"><svg><use href="#i-sites"/></svg><span>사이트</span></button>
+  </nav>
+  <a class="drive" href="https://drive.google.com/drive/folders/1TqmCeny8SBts0MCjPQL61K-1d6xwY4W-" target="_blank" rel="noopener" aria-label="구글 드라이브 music 폴더 열기"><svg><use href="#i-folder"/></svg><span>드라이브 music 열기</span></a>
+</aside>
+
+<!-- 홈: 프롬프트 한 줄로 만들기 -->
+<main class="panel home" id="home">
+  <button class="find" id="goFind"><svg><use href="#i-search"/></svg>노래 찾기</button>
+  <form class="hero" id="quick" autocomplete="off">
+    <h1>오늘은 어떤 노래를 만들까요?</h1>
+    <div class="ask">
+      <textarea class="topic" maxlength="500" rows="2" aria-label="만들 노래 설명" placeholder="만들고 싶은 노래를 적어 보세요"></textarea>
+      <div class="askbar">
+        <div class="pills" id="pills"></div>
+        <button type="button" class="round" data-do="idea" aria-label="아이디어 채우기" title="아이디어 채우기"><svg><use href="#i-dice"/></svg></button>
+        <button class="make" id="quickMake"><svg><use href="#i-create"/></svg>만들기</button>
+      </div>
+      <div class="drop" id="drop" hidden></div>
+      <p class="desc cost" id="quickDesc"></p>
+    </div>
+  </form>
+
+  <div class="promos">
+    <section class="promo">
+      <h2>가사를 직접 써서 부르게 하기</h2>
+      <p>가사, 스타일, 빠르기, 제목까지 정할 수 있어요.</p>
+      <button data-go="create">가사 쓰기</button>
+    </section>
+    <section class="promo">
+      <h2>횟수 걱정 없는 연주곡</h2>
+      <p>이 컴퓨터가 목소리 없는 곡을 1분 안에 만들어요.</p>
+      <button data-do="inst">연주곡 만들기</button>
+    </section>
+  </div>
+
+  <div class="cols">
+    <section class="col"><header><i class="cover" id="c1"></i><h2>최근 노래</h2></header><div id="recent"></div><button class="more" data-go="songs">모두 보기</button></section>
+    <section class="col"><header><i class="cover" id="c2"></i><h2>이런 노래 어때요</h2></header><div id="ideas"></div><button class="more" data-do="ideas">다른 아이디어 보기</button></section>
+    <section class="col"><header><i class="cover" id="c3"></i><h2>음악 사이트</h2></header><div id="siteTop"></div><button class="more" data-go="sites">모두 보기</button></section>
+  </div>
+
+  <section class="shelf">
+    <header><h2>장르로 만들기</h2>
+      <button class="round" data-slide="-1" aria-label="이전 장르"><svg><use href="#i-left"/></svg></button>
+      <button class="round" data-slide="1" aria-label="다음 장르"><svg><use href="#i-right"/></svg></button></header>
+    <div class="rail" id="rail" tabindex="-1"></div>
+  </section>
+</main>
+
+<!-- 만들기: 가사까지 직접 -->
+<form class="panel maker" id="form" autocomplete="off">
+  <div class="tabs">
+    <button type="button" data-do="song" id="tabSong">노래</button>
+    <button type="button" data-do="noVoice" id="tabInst">연주곡</button>
+  </div>
+  <div class="scroll">
+    <div class="trio" id="trio"></div>
+    <div class="card" id="picks"></div>
+    <div class="card">
+      <textarea class="topic" maxlength="500" rows="3" aria-label="만들 노래 설명" placeholder="만들고 싶은 노래를 적어 보세요"></textarea>
+      <div class="foot">
+        <button type="button" class="pill" data-do="mix"><svg><use href="#i-mix"/></svg>스타일 섞기</button>
+      </div>
+    </div>
+    <details class="card song" open>
+      <summary>가사 <button type="button" class="icon" data-clear="lyrics" aria-label="가사 지우기"><svg><use href="#i-trash"/></svg></button></summary>
+      <div class="foot">
+        <button type="button" class="pill" id="write"><svg><use href="#i-spark"/></svg><span>Claude로 쓰기</span></button>
+        <button type="button" class="pill" id="meta"><svg><use href="#i-spark"/></svg>메타AI로 쓰기</button>
+      </div>
+      <div class="guide" id="guide" hidden>
+        <ol><li>열린 메타AI 창에 붙여넣고 보내세요. 요청문은 복사해 뒀어요.</li><li>메타AI의 답을 복사하세요.</li><li>여기로 돌아와 아래 버튼을 누르거나 가사 칸에 붙여넣으세요.</li></ol>
+        <button type="button" class="pill" id="paste">복사한 가사 넣기</button>
+      </div>
+      <textarea id="lyrics" maxlength="5000" rows="12" aria-label="가사" spellcheck="false" placeholder="[Verse]&#10;가사를 한 줄씩 적으세요&#10;적은 그대로 불러 줘요&#10;&#10;[Chorus]&#10;되풀이할 후렴은 여기에&#10;&#10;비워 두면 위에 적은 설명으로 가사까지 써요"></textarea>
+    </details>
+    <details class="card" open>
+      <summary>스타일 <button type="button" class="icon" data-clear="extra" aria-label="스타일 지우기"><svg><use href="#i-trash"/></svg></button></summary>
+      <textarea id="extra" maxlength="300" rows="2" aria-label="더 원하는 스타일" placeholder="장르, 목소리, 분위기에 더하고 싶은 점"></textarea>
+      <div class="adds" id="adds"></div>
+    </details>
+    <details class="card" open>
+      <summary>다른 설정</summary>
+      <div class="opt"><span>빠르기</span><div class="seg" data-chips="tempo"></div></div>
+      <div class="opt" id="lenRow"><span>길이</span><div class="seg" data-chips="seconds"></div></div>
+      <label class="opt"><span>제목</span><input id="title" maxlength="60" placeholder="비우면 알아서 붙여요"></label>
+    </details>
+    <p class="desc" id="engineDesc"></p>
+  </div>
+  <div class="go">
+    <button type="button" class="round" id="clear" aria-label="모두 지우기"><svg><use href="#i-trash"/></svg></button>
+    <button class="make" id="make"><svg><use href="#i-create"/></svg>만들기</button>
+  </div>
+</form>
+
+<!-- 편집: 만든 노래의 가사 · 멜로디 · 스타일을 바꿔 새 버전으로 저장 (Suno 의 Edit lyrics · Cover 를 따랐다) -->
+<form class="panel editor" id="editor" autocomplete="off" aria-label="노래 편집">
+  <header class="orig">
+    <button type="button" class="cover" id="edPlay" aria-label="원곡 듣기"><svg><use href="#i-play"/></svg></button>
+    <div class="info"><small>원곡</small><b id="edTitle"></b><span id="edLabels"></span></div>
+    <button type="button" class="round" data-go="songs" aria-label="편집 닫기"><svg><use href="#i-x"/></svg></button>
+  </header>
+  <div class="tabs three" role="tablist" id="edTabs">
+    <button type="button" data-tab="parts" id="tabParts">문단별 편집</button>
+    <button type="button" data-tab="melody" id="tabMel">멜로디 고르기</button>
+    <button type="button" data-tab="style">스타일 바꾸기</button>
+    <button type="button" data-tab="arr">편곡 · Audacity</button>
+  </div>
+  <div class="scroll">
+    <section data-pane="parts">
+      <div class="card draftbar">
+        <p id="draftSum" aria-live="polite"></p>
+        <div class="foot">
+          <button type="button" class="pill" id="listenAll"><svg><use href="#i-play"/></svg><span>임시저장본 전체 듣기</span></button>
+          <button type="button" class="pill" id="keepDraft"><svg><use href="#i-create"/></svg><span>지금까지 고친 대로 새 버전 저장</span></button>
+          <button type="button" class="pill" id="dropDraft"><svg><use href="#i-trash"/></svg>임시저장 지우기</button>
+        </div>
+        <p class="desc">문단마다 가사를 고치고 「이 문단 임시저장」을 누르세요. 미리듣기는 <b>원곡을 그대로 틀고, 고친 줄만 원곡 멜로디(음 높이 · 박자)를 따라 새 가사로 바꿔 불러요</b>. 템포 · 반주 · 고치지 않은 줄은 원곡 그대로예요. 바꾼 줄은 이 컴퓨터의 한국어 음성(Heami)이 불러서 기계 목소리예요. 처음 한 번은 원곡을 분석하느라 20초쯤 걸리고, 그 뒤 10분 안쪽으로 뒤에서 원래 목소리를 더 깨끗이 떼어 내요(demucs) — 그 다음 미리듣기부터 옛 목소리가 덜 남아요.<br>
+        임시저장은 몇 번이든 다시 고쳐 덮어쓸 수 있어요. 다 고쳤으면 「지금까지 고친 대로 새 버전 저장」(무료, 원곡 소리 그대로) 또는 아래 「편집본 만들기」(Gemini · Suno 가 새로 부름)로 완성하세요.</p>
+      </div>
+      <!-- 파일로 나누기: 가사 · 악보(MIDI) · 목소리 · 연주 (studio/original.py split · write_midi) + 고친 파일 다시 넣기 (studio/reimport.py) -->
+      <div class="card splitbar">
+        <h3 class="sub">파일로 나누기</h3>
+        <div class="dls" id="splitDl">
+          <button type="button" class="dl" data-split="lyrics"><svg><use href="#i-down"/></svg><b>가사</b><small>.txt</small></button>
+          <button type="button" class="dl" data-split="pdf"><svg><use href="#i-down"/></svg><b>악보</b><small>.pdf</small></button>
+          <button type="button" class="dl" data-split="xml"><svg><use href="#i-down"/></svg><b>악보 편집용</b><small>.musicxml</small></button>
+          <button type="button" class="dl" data-split="score"><svg><use href="#i-down"/></svg><b>MIDI</b><small>.mid</small></button>
+          <button type="button" class="dl" data-split="vocal"><svg><use href="#i-down"/></svg><b>목소리</b><small>.wav</small></button>
+          <button type="button" class="dl" data-split="inst"><svg><use href="#i-down"/></svg><b>연주</b><small>.wav</small></button>
+        </div>
+        <h3 class="sub up">고친 파일 다시 넣기</h3>
+        <div class="dls four" id="splitUp">
+          <button type="button" class="dl" data-up="lyrics"><svg><use href="#i-up"/></svg><b>가사</b><small>.txt</small></button>
+          <button type="button" class="dl" data-up="score"><svg><use href="#i-up"/></svg><b>악보</b><small>.musicxml · .mid</small></button>
+          <button type="button" class="dl" data-up="vocal"><svg><use href="#i-up"/></svg><b>목소리</b><small>.wav</small></button>
+          <button type="button" class="dl" data-up="inst"><svg><use href="#i-up"/></svg><b>연주</b><small>.wav</small></button>
+        </div>
+        <input type="file" id="upFile" hidden>
+        <button type="button" class="send" id="splitSend"><svg><use href="#i-send"/></svg><span><b>Audacity로 보내기</b><small>목소리 · 연주 · 악보 멜로디 3트랙</small></span></button>
+        <p class="desc" id="splitInfo" aria-live="polite"></p>
+        <!-- OpenUtau 목소리: 바꾼 가사가 붙은 MIDI 를 고른 음원이 부른다 (ou-render · studio/openutau.py) → 연주와 함께 Audacity 로 -->
+        <h3 class="sub up">OpenUtau 목소리</h3>
+        <div class="ourow">
+          <label><span>목소리</span><select id="ouSinger"></select></label>
+          <label><span>발음</span><select id="ouPh"></select></label>
+          <button type="button" class="pill" id="ouInstall"><svg><use href="#i-up"/></svg>음원 설치 (.zip)</button>
+        </div>
+        <input type="file" id="ouFile" accept=".zip,application/zip" hidden>
+        <button type="button" class="send" id="ouSend"><svg><use href="#i-send"/></svg><span><b>목소리 만들기 → Audacity로</b><small>고친 가사 · MIDI 를 고른 목소리가 부르고, 연주와 함께 Audacity 에 열어요</small></span></button>
+        <div class="dls four" id="ouDl" hidden>
+          <button type="button" class="dl" data-ou="vocal"><svg><use href="#i-down"/></svg><b>새 목소리</b><small>.wav</small></button>
+          <button type="button" class="dl" data-ou="mix"><svg><use href="#i-down"/></svg><b>합친 곡</b><small>.wav</small></button>
+          <button type="button" class="dl" data-ou="inst"><svg><use href="#i-down"/></svg><b>연주</b><small>.wav</small></button>
+          <button type="button" class="dl" data-ou="ustx"><svg><use href="#i-down"/></svg><b>OpenUtau</b><small>.ustx</small></button>
+        </div>
+        <p class="desc" id="ouInfo" aria-live="polite"></p>
+      </div>
+      <div id="parts"></div>
+    </section>
+    <section class="card" data-pane="melody">
+      <p class="desc" id="melDesc"></p>
+      <div class="foot"><button type="button" class="pill" id="melMake"><svg><use href="#i-spark"/></svg><span>멜로디 5개 만들기</span></button></div>
+      <div class="mels" id="mels" role="radiogroup" aria-label="멜로디 고르기"></div>
+      <div id="melNav"></div>
+    </section>
+    <!-- 편곡 · Audacity 4: 악기별 트랙을 Audacity 에 열고, 말로 편곡 · 재생을 시킨다 (studio/arrange.py · studio/audacity.py) -->
+    <section data-pane="arr">
+      <div class="card audbar">
+        <p id="audStatus" aria-live="polite"></p>
+        <p id="audBusy" class="busyline" aria-live="polite"></p>
+        <div class="foot">
+          <button type="button" class="pill" id="audOpen"><svg><use href="#i-create"/></svg><span>Audacity로 열기</span></button>
+          <button type="button" class="pill" data-akey="play"><svg><use href="#i-play"/></svg>재생</button>
+          <button type="button" class="pill" data-akey="stop"><svg><use href="#i-pause"/></svg>멈춤</button>
+          <button type="button" class="pill" data-akey="rewind">⏮ 처음으로</button>
+          <button type="button" class="pill" data-hear="arr" data-label="브라우저에서 듣기" id="arrListen"><svg><use href="#i-play"/></svg><span>브라우저에서 듣기</span></button>
+        </div>
+      </div>
+      <div class="card ask2">
+        <h3 class="sub">말로 시키기</h3>
+        <div id="audLog" class="audlog" aria-live="polite"></div>
+        <textarea id="audAsk" rows="2" maxlength="500" aria-label="Audacity 에 시킬 일" placeholder="예) 드럼 빼고 베이스 크게 해서 Audacity로 열어 줘"></textarea>
+        <div class="adds" id="audIdeas"></div>
+        <div class="go"><button type="button" class="make" id="audSend"><svg><use href="#i-spark"/></svg><span>보내기</span></button></div>
+      </div>
+      <div class="card arrbox">
+        <h3 class="sub">편곡</h3>
+        <p class="desc" id="arrDesc"></p>
+        <div id="arrMix" class="arrmix"></div>
+        <div id="arrOpts" class="arropts"></div>
+        <div class="foot"><button type="button" class="pill" id="arrReset">편곡 처음으로</button></div>
+      </div>
+      <div class="card">
+        <h3 class="sub">Audacity에서 다듬은 곡 가져오기</h3>
+        <p class="desc">Audacity에서 효과 · 자르기 · 믹스를 마친 뒤 「파일 → 내보내기 → 오디오 내보내기」로 아래 폴더에 저장하고 「가져오기」를 누르세요. 새 버전으로 임시 보관함에 들어가요. 원곡은 그대로예요.</p>
+        <code id="audExport" class="path"></code>
+        <div class="foot">
+          <button type="button" class="pill" id="audFolder">폴더 열기</button>
+          <button type="button" class="pill" id="audImport">가져오기</button>
+        </div>
+      </div>
+      <p class="desc note">트랙은 이 컴퓨터가 고친 가사 · 고른 멜로디 · 장르 편성으로 다시 연주한 소리예요 (원곡을 악기별로 나눈 것이 아니에요). 원곡과 비교하려면 「원곡도 같이 열어 줘」라고 하세요. 다시 열 때마다 Audacity 창이 하나씩 생기니, 다 쓴 창은 「저장 안 함」으로 닫으세요.</p>
+    </section>
+    <section data-pane="style">
+      <div class="card"><h3 class="sub">장르</h3><div data-ed="genre"></div></div>
+      <div class="card"><h3 class="sub">분위기</h3><div data-ed="mood"></div></div>
+      <div class="card"><h3 class="sub">목소리</h3><div data-ed="voice"></div></div>
+      <div class="card"><h3 class="sub">빠르기</h3><div data-ed="tempo"></div></div>
+      <div class="card"><h3 class="sub">더 원하는 스타일</h3>
+        <textarea id="edExtra" maxlength="300" rows="2" aria-label="더 원하는 스타일" placeholder="장르, 목소리, 분위기에 더하고 싶은 점"></textarea>
+        <div class="adds" id="edAdds"></div></div>
+    </section>
+    <div class="card">
+      <div class="opt"><span>만드는 곳</span><div class="seg" data-ed="engine"></div></div>
+      <label class="opt"><span>새 제목</span><input id="edName" maxlength="60"></label>
+    </div>
+  </div>
+  <div class="final" id="edFinal" hidden>
+    <p class="desc plan" id="edPlan"></p>
+    <div class="go"><button class="make" id="edSave"><svg><use href="#i-create"/></svg>편집본 만들기</button></div>
+  </div>
+</form>
+
+<section class="panel lib" id="lib" aria-label="내 노래">
+  <header class="head"><h2>내 노래</h2>
+    <label class="search"><svg><use href="#i-search"/></svg><input id="find" type="search" placeholder="제목, 장르 찾기" aria-label="노래 찾기"></label></header>
+  <div class="list"><div id="jobs" aria-live="polite"></div><div id="songs"></div></div>
+</section>
+
+<section class="panel lib" id="sitesPage" aria-label="음악 사이트">
+  <header class="head"><h2>음악 사이트</h2></header>
+  <div class="list">
+    <p class="desc">드라이브의 <a href="https://docs.google.com/document/d/1QIOG2AYkYkHMq6E30YuJa6Aj2vgc3UKavRV0fdhL5R8/edit" target="_blank" rel="noopener">무료 음악제작 사이트 정리</a>에 적어 둔 곳이에요. 만든 mp3를 불러와 다듬을 때 쓰세요.</p>
+    <div class="sites" id="sites"></div>
+  </div>
+</section>
+
+<footer class="player" aria-label="재생">
+  <div class="now"><i class="cover" id="nowCover"></i><b id="now"></b></div>
+  <div class="ctl">
+    <div>
+      <button id="shuffle" aria-label="섞어 듣기" aria-pressed="false"><svg><use href="#i-mix"/></svg></button>
+      <button id="prev" aria-label="이전 노래"><svg><use href="#i-prev"/></svg></button>
+      <button id="toggle" aria-label="재생"><svg><use href="#i-play"/></svg></button>
+      <button id="next" aria-label="다음 노래"><svg><use href="#i-next"/></svg></button>
+      <button id="repeat" aria-label="한 곡 반복" aria-pressed="false"><svg><use href="#i-repeat"/></svg></button>
+    </div>
+    <div class="line"><span id="cur">0:00</span><input type="range" id="seek" min="0" max="1000" value="0" aria-label="재생 위치"><span id="dur">--:--</span></div>
+  </div>
+  <button id="mute" aria-label="소리 끄기" aria-pressed="false"><svg><use href="#i-vol"/></svg></button>
+  <audio id="audio"></audio>
+</footer>
+<div class="toast" id="toast" role="status"></div>
+<script src="assets/art.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>

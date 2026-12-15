@@ -1,0 +1,5 @@
+data/
+__pycache__/
+*.tmp
+ou-render/bin/
+ou-render/obj/
