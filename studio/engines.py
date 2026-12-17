@@ -1,4 +1,4 @@
-"""노래를 만드는 곳 — Gemini (구글 공식 API, Lyria) · Suno (ego 브라우저, 로그인된 계정) · 이 컴퓨터(synth).
+"""노래를 만드는 곳 — Lyria 4 (studio/lyria4.py) · Gemini (구글 공식 API, Lyria 3.5) · Flow Music (studio/flowmusic.py, ego 브라우저) · Suno (ego 브라우저, 로그인된 계정) · 이 컴퓨터(synth).
 
 각 함수는 make(job, report) 꼴이고, 구글 드라이브 music 폴더에 저장한 파일 이름 목록을 돌려준다.
 report(step=..., **값) 은 진행 상황과 곡 주소를 바로 저장한다 → 저장 단계에서 막혀도 다시 만들지 않고 이어서 받는다.
@@ -269,7 +269,17 @@ def local(job, report):
         return [into_drive(f, s["title"], dest(job))]
 
 
-RUN = {"gemini": gemini, "suno": suno, "local": local}
+def lyria4(job, report):
+    from . import lyria4 as l4
+    return l4.make(job, report)
+
+
+def flowmusic(job, report):
+    from . import flowmusic as fm
+    return fm.make(job, report)
+
+
+RUN = {"lyria4": lyria4, "gemini": gemini, "flowmusic": flowmusic, "suno": suno, "local": local}
 
 # 가사 쓰는 규칙. 화면의 「메타AI로 쓰기」도 같은 파일을 쓴다
 LYRICS_RULES = Path(__file__).resolve().parent.parent / "assets" / "lyrics_rules.txt"

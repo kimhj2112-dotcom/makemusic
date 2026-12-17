@@ -29,7 +29,7 @@ const SITES = [
 ];
 
 const audio = $("#audio");
-const S = { genre: "ballad", voice: "f_warm", mood: "bright", engine: "gemini", tempo: "normal", seconds: 120, topic: "", lyrics: "", extra: "", title: "" };
+const S = { genre: "ballad", voice: "f_warm", mood: "bright", engine: "lyria4", tempo: "normal", seconds: 120, topic: "", lyrics: "", extra: "", title: "" };
 let options, songs = [], seen = null, drawn = "", current = "", openWords = "", homePick = "", makerPick = "genre", lastVoice = "f_warm", writing = false, sending = false;
 
 function toast(msg) {
@@ -372,6 +372,8 @@ async function openEdit(s) {
     }
   } catch (err) { toast(err.message); }
   E.log = [];
+  E.ai = { via: "lyria4", op: s.chain ? "section" : "lyrics", text: "", start: "0:30", end: "0:45", seconds: 20, stem: "drums", act: "swap", busy: false };
+  $("#aiName").value = E.title;
   loadAud();
   OU.result = null; OU.done = "";
   loadOu();
@@ -412,7 +414,8 @@ function plan() {
   const newMel = inst() ? !!E.melody : gs.some((g) => g.melody);
   // 원곡 소리가 있고 스타일 · 만드는 곳을 그대로 두면 원곡 위에 바꾼 줄만 새로 부른다 (원곡과 같은 노래)
   const keepOrig = !inst() && !!E.src.audio && !styleChanged() && E.spec.engine === E.orig.engine;
-  const cond = keepOrig ? "original" : suno && E.src.url && !newMel ? (styleChanged() ? "cover" : "lyrics") : "";
+  const sunoUrl = /suno\.com\/song\//.test(E.src.url || "");
+  const cond = keepOrig ? "original" : suno && sunoUrl && !newMel ? (styleChanged() ? "cover" : "lyrics") : "";
   const what = [gs.some((g) => g.lyrics.trim() !== g.orig.trim()) && "가사", newMel && "멜로디", styleChanged() && "스타일", E.spec.engine !== E.orig.engine && "만드는 곳"].filter(Boolean);
   const wait = gs.filter(dirty).map((g) => partName(g.name));
   let text;
@@ -427,6 +430,7 @@ function plan() {
       : suno ? "Suno 곡 주소가 없는 곡이라 원곡을 붙일 수 없어요. 같은 음절 수와 스타일로 새로 불러요."
         : `${who}는 원곡 소리를 받을 수 없어서 같은 음절 수와 스타일로 <b>새 노래를 만들어요 (원곡과 다른 노래가 돼요)</b>.`;
     if (E.spec.engine === "gemini") text += " 한 곡에 0.08달러가 들어요.";
+    if (E.spec.engine === "lyria4") text += " 한 곡에 0.10달러가 들어요. 구간 · 악기 하나만 고치려면 「AI 편집」 탭을 쓰세요.";
   }
   const ready = what.length && !wait.length;
   const head = wait.length ? `<b>임시저장하지 않은 문단: ${esc(wait.join(", "))}</b>. 모두 임시저장하면 편집본을 만들 수 있어요. ` : "";
@@ -497,7 +501,7 @@ function candHtml(items, picked, key, keepText) {
 
 /** 문단 카드 전체를 다시 그린다 (글자를 칠 때는 drawPart 로 그 카드의 표시만 바꾼다) */
 function drawParts() {
-  const keep = E.src.url && E.spec.engine === "suno" ? "Suno가 원곡을 붙여 멜로디를 지켜요" : "가사 음절 수를 맞춰 원곡 흐름을 따라요";
+  const keep = /suno\.com/.test(E.src.url || "") && E.spec.engine === "suno" ? "Suno가 원곡을 붙여 멜로디를 지켜요" : "가사 음절 수를 맞춰 원곡 흐름을 따라요";
   $("#parts").innerHTML = E.groups.map((g, i) => `<article class="part card" data-g="${i}">
     <header><b>${esc(partName(g.name))}</b>${g.count > 1 ? `<small>${g.count}번 되풀이 · 한 번에 고쳐요</small>` : ""}<span data-state="${i}">${stateHtml(g)}</span>
       <button type="button" class="round${E.playing === "p" + i ? " on" : ""}" data-hear="p${i}" ${g.preview ? "" : "hidden"} aria-label="임시저장본 듣기"><svg><use href="#i-${E.playing === "p" + i ? "pause" : "play"}"/></svg></button></header>
@@ -560,9 +564,98 @@ function drawEdit() {
   $("#mels").innerHTML = candHtml(E.items, E.melody, "all", "원곡 그대로 두고 스타일만 바꿔요");
   $("#melNav").innerHTML = E.items.length ? recNav(E, "all") : "";
   if (E.tab === "arr") drawAud();
+  if (E.tab === "ai") drawAi();
+  $("#edWhere").hidden = E.tab === "ai";
   drawSplit();
   refreshPlan();
 }
+
+// ── AI 편집: Lyria 4 (API) · Flow Music (ego 브라우저) ──
+const AI_VIA = {
+  lyria4: ["Lyria 4 · API", "구글 공식 API. 한 번 고칠 때마다 0.10달러."],
+  flowmusic: ["Flow Music · ego 브라우저", "구글 Flow Music 사이트(Lyria 4)를 ego 브라우저로 조작해요. 내 계정으로 무료. ego 브라우저에서 Flow Music에 로그인되어 있어야 해요."],
+};
+const AI_OPS = [["section", "구간 다시 만들기"], ["lyrics", "가사 바꾸기"], ["stem", "악기 하나 바꾸기"], ["extend", "뒤로 늘리기"],
+  ["prepend", "앞에 도입 붙이기"], ["cover", "커버 (장르 바꾸기)"], ["free", "말로 편집"]];
+const AI_STEMS = [["drums", "드럼"], ["bass", "베이스"], ["guitar", "기타"], ["piano", "피아노 · 건반"], ["synth", "신스"], ["strings", "스트링"],
+  ["brass", "브라스"], ["vocals", "리드 보컬"], ["backing", "코러스"]];
+const secs = (v) => { const m = String(v).trim().match(/^(?:(\d+):)?(\d+(?:\.\d+)?)$/); return m ? (+(m[1] || 0)) * 60 + +m[2] : NaN; };
+
+/** 문단별 편집에서 바꾼 줄 → [원래 줄, 새 줄] */
+function aiLines() {
+  const out = [];
+  for (const g of E.groups) {
+    const a = sung(g.orig), b = sung(g.lyrics);
+    a.forEach((l, i) => { if (b[i] !== undefined && b[i] !== l) out.push([l, b[i]]); });
+  }
+  return out;
+}
+
+function aiCheck() {
+  const a = E.ai, s = E.src;
+  if (!s.audio) return "원곡 소리 파일이 없는 곡(링크만 있는 곡)이라 AI로 고칠 수 없어요.";
+  if (a.op === "section" && !(secs(a.end) - secs(a.start) >= 1)) return "시작 · 끝 시각을 0:30 처럼 적어 주세요 (끝이 1초 이상 뒤).";
+  if (a.op === "lyrics" && !aiLines().length) return "「문단별 편집」에서 가사를 먼저 고쳐 주세요 (임시저장은 안 해도 돼요).";
+  if ((a.op === "cover" || a.op === "free" || (a.op === "stem" && a.act !== "remove" && a.act !== "add")) && !a.text.trim()) return "어떻게 바꿀지 적어 주세요.";
+  return "";
+}
+
+function drawAi() {
+  const a = E.ai, s = E.src;
+  $("#aiVia").innerHTML = Object.entries(AI_VIA).map(([k, [l]]) => `<button type="button" data-aivia="${k}" aria-pressed="${a.via === k}">${l}</button>`).join("");
+  let how = AI_VIA[a.via][1];
+  if (a.via === "lyria4") how += s.chain ? " 이 곡은 Lyria 4로 만든 곡이라 <b>고친 곳 말고는 그대로 둔 채</b> 이어서 고쳐요."
+    : " 이 곡은 Lyria 4가 만든 기록이 없어서, 원곡에서 목소리를 뗀 <b>반주를 참고 소리로 보내 새로 불러요</b> (원곡과 다른 녹음이 돼요. 목소리 분리에 몇 분 걸릴 수 있어요).";
+  else how += s.flow || /flowmusic\.app\/song\//.test(s.url || "") ? " 이 곡은 Flow Music에 있는 곡이라 「Remix」로 붙여서 고쳐요." : " 원곡 파일을 Flow Music에 올리고(처음 한 번은 ego 창에서 업로드 안내에 「I agree」를 눌러 주세요), 고칠 내용을 말로 시킨 뒤 결과를 받아 와요.";
+  $("#aiViaDesc").innerHTML = how;
+  $("#aiOps").innerHTML = AI_OPS.map(([k, l]) => `<button type="button" data-aiop="${k}" aria-pressed="${a.op === k}">${l}</button>`).join("");
+  const ta = (ph) => `<textarea data-ai="text" rows="2" maxlength="600" placeholder="${ph}">${esc(a.text)}</textarea>`;
+  const f = {
+    section: `<div class="row2"><span>구간</span><input class="t" data-ai="start" value="${esc(a.start)}" aria-label="시작"> ~ <input class="t" data-ai="end" value="${esc(a.end)}" aria-label="끝">
+      <button type="button" class="pill" data-aicur="start">지금 위치를 시작으로</button><button type="button" class="pill" data-aicur="end">지금 위치를 끝으로</button></div>${ta("예) 신스 대신 일렉 기타 솔로로 / 드럼을 빼고 조용하게")}`,
+    lyrics: `<div class="pairs">${aiLines().map(([o, n]) => `<p><s>${esc(o)}</s> → <b>${esc(n)}</b></p>`).join("") || `<p class="desc">「문단별 편집」 탭에서 바꾸고 싶은 줄을 고치면 여기에 나와요.</p>`}</div>${ta("더 바랄 점 (선택) 예) 마지막 줄은 더 힘 있게")}`,
+    stem: `<div class="row2"><select data-ai="stem" aria-label="악기">${AI_STEMS.map(([k, l]) => `<option value="${k}" ${a.stem === k ? "selected" : ""}>${l}</option>`).join("")}</select>
+      <select data-ai="act" aria-label="어떻게">${[["swap", "다른 악기로 바꾸기"], ["rework", "다시 연주하기"], ["remove", "빼기"], ["add", "더하기"]].map(([k, l]) => `<option value="${k}" ${a.act === k ? "selected" : ""}>${l}</option>`).join("")}</select></div>
+      ${ta("예) 어쿠스틱 기타로 / 더 가볍고 통통 튀게")}`,
+    extend: `<div class="row2"><span>늘릴 길이</span><input class="t" type="number" min="5" max="120" data-ai="seconds" value="${a.seconds}">초</div>${ta("예) 후렴을 한 번 더 부르고 조용히 끝나기")}`,
+    prepend: `<div class="row2"><span>도입 길이</span><input class="t" type="number" min="5" max="120" data-ai="seconds" value="${a.seconds}">초</div>${ta("예) 빗소리와 피아노로 시작")}`,
+    cover: ta("예) 1980년대 시티팝, 펑키한 베이스와 신스"),
+    free: ta("예) 두 번째 후렴 뒤에 8마디 브리지를 넣어 줘"),
+  }[a.op];
+  $("#aiForm").innerHTML = f;
+  $("#aiPlanBox").hidden = !s.plan;
+  $("#aiPlan").textContent = s.plan || "";
+  const why = aiCheck();
+  $("#aiSum").innerHTML = why ? esc(why) : `「${esc(AI_OPS.find((o) => o[0] === a.op)[1])}」을 ${a.via === "lyria4" ? "Lyria 4 API" : "Flow Music"}로 해요. 결과는 임시 보관함에 새 버전으로 생기고, 원곡은 그대로예요.${a.via === "lyria4" ? " 0.10달러가 들어요." : ""}`;
+  $("#aiGo").disabled = a.busy || !!why;
+  $("#aiGo span").textContent = a.busy ? "보내는 중" : "AI로 고치기";
+}
+
+async function aiGo() {
+  const a = E.ai;
+  if (aiCheck()) return;
+  if (a.via === "lyria4" && !confirm("Lyria 4 API로 고칠까요? 0.10달러가 들어요.")) return;
+  a.busy = true; drawAi();
+  try {
+    await api("api/aiedit", { file: E.src.file, via: a.via, op: a.op, text: a.text, start: secs(a.start), end: secs(a.end), seconds: +a.seconds,
+      stem: a.stem, act: a.act, lines: aiLines(), title: $("#aiName").value.trim() });
+    toast("AI 편집을 시작했어요. 「내 노래」에서 진행 상황을 볼 수 있어요");
+    E.title = nextTitle(E.title); $("#aiName").value = E.title;
+    refresh();
+  } catch (err) { toast(err.message); }
+  a.busy = false; drawAi();
+}
+$("#aiGo").addEventListener("click", aiGo);
+$("#aiForm").addEventListener("input", (e) => {
+  const k = e.target.dataset.ai;
+  if (!k || !E) return;
+  E.ai[k] = e.target.value;
+  if (e.target.tagName === "SELECT") return drawAi();
+  // 글자를 칠 때는 다시 그리지 않는다 (커서가 튀지 않게) → 안내 · 버튼만
+  const why = aiCheck();
+  $("#aiGo").disabled = E.ai.busy || !!why;
+  $("#aiSum").textContent = why || `「${AI_OPS.find((o) => o[0] === E.ai.op)[1]}」을 ${E.ai.via === "lyria4" ? "Lyria 4 API" : "Flow Music"}로 해요. 결과는 임시 보관함에 새 버전으로 생겨요.`;
+});
 
 function refreshPlan() {
   const p = plan();
@@ -1279,6 +1372,9 @@ document.addEventListener("click", async (e) => {
   else if (d.add) { if (!S.extra.includes(d.add)) S.extra = [S.extra.trim(), d.add].filter(Boolean).join(", "); sync(); }
   else if (d.edit) openEdit(songs[d.edit]);
   else if (d.tab) { E.tab = d.tab; stopPreview(); drawEdit(); }
+  else if (d.aivia) { E.ai.via = d.aivia; drawAi(); }
+  else if (d.aiop) { E.ai.op = d.aiop; drawAi(); }
+  else if (d.aicur) { const p = !preview.paused ? preview : audio; E.ai[d.aicur] = time(p.currentTime || 0); drawAi(); }
   else if (d.eset) { setEd(d.eset, d.v); drawParts(); drawEdit(); }
   else if (d.eadd) { if (!E.spec.extra.includes(d.eadd)) E.spec.extra = $("#edExtra").value = [E.spec.extra.trim(), d.eadd].filter(Boolean).join(", "); drawEdit(); }
   else if (d.hear) {

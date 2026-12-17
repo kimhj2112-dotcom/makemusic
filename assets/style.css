@@ -148,6 +148,15 @@ details > textarea { margin-top: 10px; }
 .orig .info b { font-size: 17px; }
 .orig .info span { display: block; }
 .tabs.three { grid-template-columns: repeat(3, 1fr); }
+.tabs.four { grid-template-columns: repeat(4, 1fr); }
+.aiform { display: grid; gap: 10px; margin-top: 12px; }
+.aiform .row2 { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; }
+.aiform input, .aiform select { background: var(--pill); color: var(--ink); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; }
+.aiform input.t { width: 72px; text-align: center; }
+.aiform textarea { width: 100%; }
+.aiform .pairs p { margin: 2px 0; font-size: 13px; }
+.aiform .pairs s { color: var(--sub); }
+.aiplan { white-space: pre-wrap; font: 12px/1.5 ui-monospace, Consolas, monospace; color: #c9c7c3; max-height: 240px; overflow: auto; margin: 8px 0 0; }
 .editor .tabs { margin-bottom: 12px; }
 [data-pane] { display: flex; flex-direction: column; gap: 10px; }
 [data-pane][hidden] { display: none; }

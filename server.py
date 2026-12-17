@@ -16,6 +16,8 @@ API
   POST /api/edit/melodies   {"spec", "lyrics"}      → {"batch", "items"}  멜로디 후보 5개와 미리듣기 (이 컴퓨터, 요금 없음)
   GET  /melody/<묶음>/<n>.mp3                         후보 미리듣기
   POST /api/edit/save       {"file", "spec", "cond"} → 편집본을 만들어 임시 보관함(data/edits)에 둔다 (원곡은 그대로)
+  POST /api/aiedit          {"file", "via": lyria4|flowmusic, "op", "text", "start", "end", "seconds", "stem", "act", "lines", "title"}
+                            → Lyria 4(API) 나 Flow Music(ego 브라우저)으로 구간 · 가사 · 늘리기 · 악기 하나 · 커버 · 말로 편집 (임시 보관함에 새 버전)
   GET  /api/draft?file=     문단별 편집 임시저장 읽기
   POST /api/draft/save      {"file", "draft", "group"}  임시저장 + 그 문단 미리듣기 mp3
   POST /api/draft/listen    {"file"}  모든 문단을 이어 붙인 미리듣기
@@ -62,7 +64,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import time
 
-from studio import arrange, audacity, catalog, engines, melody, openutau, original, score, synth
+from studio import arrange, audacity, catalog, engines, lyria4, melody, openutau, original, score, synth
 from studio.engines import MUSIC, STAGE, Stop
 
 ROOT = Path(__file__).resolve().parent
@@ -127,18 +129,20 @@ def worker():
             update(job, status="running", step="준비하는 중", error="")
             if not job.get("stage"):
                 engines.check_drive()
-            if not spec["lyrics"] and spec["voice"] != "none":
+            if not spec["lyrics"] and spec["voice"] != "none" and not job.get("aiedit"):
                 update(job, step="가사 쓰는 중")
                 title, lyrics = engines.write_lyrics(job["topic"], spec)
                 update(job, spec={**spec, "lyrics": lyrics, "title": spec["title"] or title})
             if not job["spec"]["title"]:
                 update(job, spec={**job["spec"], "title": auto_title(job["topic"]) or catalog.GENRES[spec["genre"]]["label"] + " 연주곡"})
-            update(job, step="브라우저 여는 중" if spec["engine"] == "suno" else "시작하는 중")
+            update(job, step="브라우저 여는 중" if spec["engine"] in ("suno", "flowmusic") else "시작하는 중")
             files = engines.RUN[spec["engine"]](job, lambda **kw: update(job, **kw))
             urls = job.get("urls") or []
             with lock:
                 for i, f in enumerate(files):  # Suno 는 받은 순서가 곡 주소 순서와 같다. 링크만 남긴 .md 는 첫 곡
-                    songs[("stage/" if job.get("stage") else "") + f] = {"spec": job["spec"], "labels": catalog.labels(job["spec"]), "url": urls[min(i, len(urls) - 1)] if urls else ""}
+                    songs[("stage/" if job.get("stage") else "") + f] = {"spec": job["spec"], "labels": catalog.labels(job["spec"]) + ([job["aiedit"]["label"]] if job.get("aiedit") else []),
+                                                                         "url": urls[min(i, len(urls) - 1)] if urls else "",
+                                                                         **{k: job[k] for k in ("lyria", "flow") if job.get(k)}}
                 save(SONGS_FILE, songs)
             update(job, status="done", step="", files=files)
         except Stop as e:
@@ -201,7 +205,8 @@ def shelf(folder, prefix):
                     "date": m[1] if m else datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d"), "t": st.st_mtime,
                     "audio": not is_note, "seconds": 0 if is_note else duration(str(p), st.st_size, st.st_mtime),
                     "labels": meta.get("labels", []), "spec": meta.get("spec"), "url": meta.get("url") or (note["links"] or [""])[0],
-                    "lyrics": meta.get("spec", {}).get("lyrics") or note["lyrics"], "links": note["links"]})
+                    "lyrics": meta.get("spec", {}).get("lyrics") or note["lyrics"], "links": note["links"],
+                    "plan": (meta.get("lyria") or {}).get("plan", ""), "chain": bool(lyria4.chain_of(meta)), "flow": (meta.get("flow") or {}).get("url", "")})
     return out
 
 
@@ -410,6 +415,8 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(200, {"batch": batch, "items": items})
             if self.path == "/api/edit/save":
                 return self.send_json(201, make_edit(b))
+            if self.path == "/api/aiedit":
+                return self.send_json(201, ai_edit(b))
             if self.path == "/api/draft/save":
                 return self.send_json(200, save_draft(b))
             if self.path == "/api/draft/listen":
@@ -733,13 +740,20 @@ def openutau_voice(fid, d, singer, phonemizer="", send=True):
     folder = ARR / key / stamp
     folder.mkdir(parents=True, exist_ok=True)
     raw = folder / "openutau-raw.wav"
+    old_vocal = original.read(src / "vocal.wav")
+    from studio import reimport
+    notes = reimport.read_score((src / "score.mid").read_bytes(), "score.mid")[0]
+    midi = folder / "openutau-input.mid"  # 원래 가수가 이어 부른 빈틈은 메운 악보 (score.mid 는 그대로)
+    original.write_midi(openutau.legato(notes, old_vocal, original.SR), midi, song_info(fid)["title"])
     try:
-        info = openutau.render(src / "score.mid", singer, phonemizer, raw, folder / OU_FILES["ustx"])
+        info = openutau.render(midi, singer, phonemizer, raw, folder / OU_FILES["ustx"])
     except openutau.Missing as e:
         shutil.rmtree(folder, ignore_errors=True)
         raise Stop(str(e)) from None
+    finally:
+        midi.unlink(missing_ok=True)
     inst = original.read(src / "inst.wav")
-    vocal = openutau.fit(raw, len(inst), original.SR, like=original.read(src / "vocal.wav"))
+    vocal = openutau.fit(raw, len(inst), original.SR, like=old_vocal)
     raw.unlink(missing_ok=True)
     write_pcm16(vocal, folder / OU_FILES["vocal"])  # 파일 이름이 Audacity 트랙 이름
     shutil.copyfile(src / "inst.wav", folder / OU_FILES["inst"])
@@ -1247,6 +1261,65 @@ def import_export(fid, title):
 
 
 
+AI_OPS = {"section": "구간 다시 만들기", "lyrics": "가사 바꾸기", "extend": "뒤로 늘리기", "prepend": "앞에 도입 붙이기",
+          "stem": "악기 하나 바꾸기", "cover": "커버", "free": "말로 편집"}
+
+
+def ai_edit(b):
+    """Lyria 4 · Flow Music 편집 → 작업 줄에. 결과는 임시 보관함에 「제목 v2」로 (원곡은 그대로)."""
+    fid = str(b.get("file") or "")
+    src = song_info(fid)
+    path, _ = resolve(fid)
+    via = b.get("via") if b.get("via") in ("lyria4", "flowmusic") else "lyria4"
+    op = b.get("op") if b.get("op") in AI_OPS else "free"
+    num = lambda k, lo, hi: max(lo, min(hi, float(b.get(k) or 0)))
+    a = {"op": op, "label": AI_OPS[op], "text": str(b.get("text") or "").strip()[:600], "src": fid}
+    if op == "section":
+        a["start"], a["end"] = num("start", 0, 600), num("end", 0, 600)
+        if a["end"] - a["start"] < 1:
+            raise Stop("끝 시각이 시작보다 1초 이상 뒤여야 해요")
+    if op in ("extend", "prepend"):
+        a["seconds"] = num("seconds", 5, 120)
+    if op == "stem":
+        a["stem"] = b.get("stem") if b.get("stem") in lyria4.STEMS else "drums"
+        a["act"] = b.get("act") if b.get("act") in ("remove", "swap", "add", "rework") else "rework"
+        if a["act"] in ("swap", "rework") and not a["text"]:
+            raise Stop("어떻게 바꿀지 적어 주세요 (예: 어쿠스틱 기타로)")
+    if op == "lyrics":
+        a["lines"] = [[str(o).strip()[:200], str(n).strip()[:200]] for o, n in (b.get("lines") or [])[:40]
+                      if isinstance(o, str) and isinstance(n, str) and o.strip() != n.strip()]
+        if not a["lines"]:
+            raise Stop("바뀐 가사 줄이 없어요. 「문단별 편집」에서 가사를 고친 뒤 눌러 주세요")
+    if op in ("cover", "free") and not a["text"]:
+        raise Stop("어떻게 바꿀지 적어 주세요")
+    if path.suffix.lower() not in AUDIO:
+        raise Stop("원곡 소리 파일이 없는 곡(링크만 있는 곡)이라 AI 편집을 할 수 없어요")
+    meta = songs.get(fid, {})
+    spec = {**(src.get("spec") or read_spec({})), "engine": via, "parent": fid}
+    spec["title"] = (str(b.get("title") or "").strip() or nextver(src["title"]))[:60]
+    if not spec.get("lyrics"):
+        spec["lyrics"] = src.get("lyrics") or ""
+    if op == "lyrics":  # 새 가사를 곡 정보에도 남긴다
+        for o, n in a["lines"]:
+            spec["lyrics"] = spec["lyrics"].replace(o, n, 1)
+    if via == "lyria4":
+        a["prev"] = lyria4.chain_of(meta)
+        if not a["prev"]:
+            a["path"], a["key"] = str(path), draft_key(fid)
+    else:
+        a["path"] = str(path)
+        url = src.get("url") or ""
+        a["flow"] = url if "flowmusic.app/song/" in url else ""
+    job = {"id": uuid.uuid4().hex[:10], "status": "queued", "step": "", "error": "", "topic": "", "spec": spec, "stage": True,
+           "aiedit": a, "labels": catalog.labels(spec) + [a["label"]], "created": datetime.now().isoformat(timespec="seconds")}
+    with lock:
+        jobs.append(job)
+        del jobs[:-200]
+        save(JOBS_FILE, jobs)
+    todo.put(job["id"])
+    return job
+
+
 def make_original_edit(b):
     """편집본 만들기 (원곡 그대로): 원곡 소리에 바꾼 줄만 새로 불러 넣는다 — 템포 · 멜로디 · 반주 · 고치지 않은 줄은 원곡 그대로.
     Gemini · Suno 로 새로 부르게 하면 원곡과 다른 노래가 되므로, 원곡 소리가 있고 스타일을 바꾸지 않았으면 이쪽으로 만든다."""
@@ -1283,7 +1356,7 @@ def make_edit(b):
     if not spec["title"]:
         spec["title"] = f"{src['title']} 편집"[:60]
     cond = None
-    m = re.search(r"/song/([0-9a-f-]{36})", src.get("url") or "")
+    m = re.search(r"suno\.com/song/([0-9a-f-]{36})", src.get("url") or "")
     kind = {"lyrics": ("Edit", "Edit lyrics"), "cover": ("Remix", "Cover")}.get(b.get("cond"))
     if spec["engine"] == "suno" and kind and not spec["melody"]:
         if not m:

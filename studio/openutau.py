@@ -117,6 +117,71 @@ def install(name, data):
     return sorted(made)
 
 
+def legato(notes, vocal, sr):
+    """음표 사이 빈틈 메우기 → 새 음표 목록 (시작초, 길이초, midi, 가사).
+    악보 음표는 원래 목소리의 음높이에서 뽑아서, 음높이를 놓친 곳(자음 · 숨 · 약한 소리)이 쉼으로 들어간다.
+    UTAU 방식 음원은 음표가 끝나면 소리를 그 자리에서 끊어 버려, 빈틈마다 「툭」 끊겼다 다시 난다.
+    원래 목소리(vocal, 원곡에서 뗀 것)가 그 빈틈에도 소리를 내고 있었으면 앞 음표를 거기까지 늘인다."""
+    notes = sorted(notes, key=lambda x: x[0])
+    if len(notes) < 2:
+        return notes
+    mono = np.abs(vocal).mean(1) if vocal.ndim == 2 else np.abs(vocal)
+    hop = int(0.02 * sr)
+    env = np.sqrt(np.convolve(mono[: len(mono) // hop * hop].reshape(-1, hop).mean(1) ** 2, np.ones(3) / 3, "same"))
+    sung = np.concatenate([env[int(t / 0.02): int((t + d) / 0.02)] for t, d, _, _ in notes]) if notes else env
+    on = 0.25 * float(np.percentile(sung, 75)) if len(sung) else 0.0
+    out = []
+    for i, (t, d, m, lyr) in enumerate(notes):
+        end = t + d
+        if i + 1 < len(notes):
+            nxt = notes[i + 1][0]
+            gap = nxt - end
+            if 0 < gap < 0.15:  # 아주 짧은 빈틈은 늘 잇는다
+                end = nxt
+            elif gap >= 0.15:  # 원래 가수가 계속 소리를 냈던 만큼 늘인다 (60ms 넘게 조용해지면 거기서 멈춤)
+                k, quiet = int(end / 0.02), 0
+                while k < len(env) and k * 0.02 < nxt:
+                    quiet = quiet + 1 if env[k] < on else 0
+                    if quiet >= 3:
+                        break
+                    k += 1
+                end = max(end, min(nxt, (k - quiet) * 0.02))
+                if nxt - end < 0.12:  # 남은 쉼이 너무 짧으면 그냥 잇는다
+                    end = nxt
+        out.append((t, max(d, end - t), m, lyr))
+    return out
+
+
+def hard_stops(y, sr):
+    """소리가 큰 채로 몇 ms 만에 뚝 끊기는 곳 (샘플 번호). UTAU 방식 렌더는 음표 · 끝소리가 짧으면 소리를 그 자리에서 자른다."""
+    mono = np.abs(y).max(1) if y.ndim == 2 else np.abs(y)
+    hop = max(1, int(0.002 * sr))
+    env = mono[: len(mono) // hop * hop].reshape(-1, hop).max(1)
+    peak = float(env.max()) or 1.0
+    loud, silent = 0.05 * peak, 0.003 * peak
+    out = []
+    k = 1
+    while k < len(env) - 14:
+        if env[k - 1] > loud and env[k + 3: k + 13].max() < silent:  # 크던 소리가 6ms 안에 조용해져 20ms 넘게 이어진다
+            e = k + int(np.argmax(env[k: k + 4] < silent)) if (env[k: k + 4] < silent).any() else k + 3
+            out.append(e * hop)
+            k += 13
+        else:
+            k += 1
+    return out
+
+
+def declick(y, sr, fade=0.04):
+    """뚝 끊기는 곳마다 그 앞 fade 초를 부드럽게 줄인다 (끊기는 시각은 그대로, 「툭」 잡음만 없앤다)."""
+    y = y.copy()
+    w = int(fade * sr)
+    for e in hard_stops(y, sr):
+        a = max(0, e - w)
+        ramp = 0.5 + 0.5 * np.cos(np.linspace(0, np.pi, e - a))
+        y[a:e] *= ramp[:, None] if y.ndim == 2 else ramp
+    return y
+
+
 def fit(wav, n, sr, like=None):
     """렌더한 목소리를 원곡 길이 n · 스테레오 · sr 로 맞추고, like(원래 목소리)와 소리 크기를 맞춘다.
     렌더는 0초에서 시작하므로 원곡 시각 그대로다. 길면 뒤를 자르고 짧으면 뒤를 비운다."""
@@ -125,7 +190,7 @@ def fit(wav, n, sr, like=None):
                        capture_output=True, creationflags=NO_WINDOW)
     if r.returncode or not r.stdout:
         raise Missing("OpenUtau 가 만든 목소리 파일을 읽지 못했어요")
-    y = np.frombuffer(r.stdout, np.float32).reshape(-1, 2)
+    y = declick(np.frombuffer(r.stdout, np.float32).reshape(-1, 2), sr)  # 줄 끝에서 뚝 끊기는 「툭」 없애기
     out = np.zeros((n, 2), np.float32)
     out[: min(n, len(y))] = y[:n]
     if like is not None:

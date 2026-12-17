@@ -144,11 +144,12 @@
     <div class="info"><small>원곡</small><b id="edTitle"></b><span id="edLabels"></span></div>
     <button type="button" class="round" data-go="songs" aria-label="편집 닫기"><svg><use href="#i-x"/></svg></button>
   </header>
-  <div class="tabs three" role="tablist" id="edTabs">
+  <div class="tabs four" role="tablist" id="edTabs">
     <button type="button" data-tab="parts" id="tabParts">문단별 편집</button>
     <button type="button" data-tab="melody" id="tabMel">멜로디 고르기</button>
     <button type="button" data-tab="style">스타일 바꾸기</button>
     <button type="button" data-tab="arr">편곡 · Audacity</button>
+    <button type="button" data-tab="ai">AI 편집</button>
   </div>
   <div class="scroll">
     <section data-pane="parts">
@@ -246,6 +247,26 @@
       </div>
       <p class="desc note">트랙은 이 컴퓨터가 고친 가사 · 고른 멜로디 · 장르 편성으로 다시 연주한 소리예요 (원곡을 악기별로 나눈 것이 아니에요). 원곡과 비교하려면 「원곡도 같이 열어 줘」라고 하세요. 다시 열 때마다 Audacity 창이 하나씩 생기니, 다 쓴 창은 「저장 안 함」으로 닫으세요.</p>
     </section>
+    <!-- AI 편집: Lyria 4 (구글 API, studio/lyria4.py) · Flow Music (ego 브라우저, studio/flowmusic.py) -->
+    <section data-pane="ai">
+      <div class="card">
+        <h3 class="sub">어디서 고칠까요</h3>
+        <div class="seg" id="aiVia"></div>
+        <p class="desc" id="aiViaDesc"></p>
+      </div>
+      <div class="card">
+        <h3 class="sub">무엇을 고칠까요</h3>
+        <div class="chips" id="aiOps"></div>
+        <div id="aiForm" class="aiform"></div>
+      </div>
+      <div class="card" id="aiPlanBox" hidden>
+        <h3 class="sub">Lyria 4 곡 계획 <small class="desc">구간 이름 · 시각을 보고 고칠 곳을 정하세요</small></h3>
+        <pre class="aiplan" id="aiPlan"></pre>
+      </div>
+      <label class="opt card"><span>새 제목</span><input id="aiName" maxlength="60"></label>
+      <p class="desc plan" id="aiSum"></p>
+      <div class="go"><button type="button" class="make" id="aiGo"><svg><use href="#i-spark"/></svg><span>AI로 고치기</span></button></div>
+    </section>
     <section data-pane="style">
       <div class="card"><h3 class="sub">장르</h3><div data-ed="genre"></div></div>
       <div class="card"><h3 class="sub">분위기</h3><div data-ed="mood"></div></div>
@@ -255,7 +276,7 @@
         <textarea id="edExtra" maxlength="300" rows="2" aria-label="더 원하는 스타일" placeholder="장르, 목소리, 분위기에 더하고 싶은 점"></textarea>
         <div class="adds" id="edAdds"></div></div>
     </section>
-    <div class="card">
+    <div class="card" id="edWhere">
       <div class="opt"><span>만드는 곳</span><div class="seg" data-ed="engine"></div></div>
       <label class="opt"><span>새 제목</span><input id="edName" maxlength="60"></label>
     </div>

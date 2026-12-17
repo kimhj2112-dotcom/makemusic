@@ -118,6 +118,47 @@ static class Program {
         return all.FirstOrDefault(x => x.type.Name == want) ?? KoreanPhonemizers().FirstOrDefault();
     }
 
+    /// 발음 나누기 · 구절 만들기가 끝날 때까지 (긴 곡 · DiffSinger 는 오래 걸린다)
+    static async Task WaitPhonemized(UProject project) {
+        var graph = OpenUtau.Core.Execution.AppSession.Current.WorkGraph;
+        var deadline = DateTime.Now.AddMinutes(10);
+        while (DateTime.Now < deadline) {
+            var parts = project.parts.OfType<UVoicePart>().Where(p => p.notes.Count > 0).ToList();
+            if (parts.All(p => p.PhonemesUpToDate && graph.TryGetRenderPhrases(p.Id, out var ph) && ph.Length > 0)) break;
+            await Task.Delay(300);
+        }
+    }
+
+    /// 음원에 없는 소리 → 바꿔 끼울 후보 (앞에 있는 것부터)
+    static IEnumerable<string> Alternatives(string p) {
+        if (p.EndsWith(" R")) {  // 줄 끝 숨 (음원마다 「a -」 · 「a-」 · 「a R」 로 이름이 다르다)
+            string v = p[..^2];
+            yield return v + " -";
+            yield return v + "-";
+            yield return v + " _";
+        }
+        if (p.StartsWith("- ")) yield return p[2..];  // 줄 첫소리 「- ga」 가 없으면 「ga」
+        if (p.Contains("eui")) {  // 의 → 으이 · 이
+            yield return p.Replace("eui", "ui");
+            yield return p.Replace("eui", "i");
+            yield return p.Replace("eui", "eu");
+        }
+        if (p.Length >= 3 && p.Contains('w') && !p.Contains(' ')) yield return p.Replace("w", "");  // 봐 → 바 (가까운 소리)
+    }
+
+    static int FixMissing(UProject project, USinger singer) {
+        int n = 0;
+        foreach (var part in project.parts.OfType<UVoicePart>()) {
+            foreach (var ph in part.phonemes.Where(ph => ph.Error && ph.Parent != null).ToList()) {
+                string alt = Alternatives(ph.phoneme ?? "").FirstOrDefault(a => singer.TryGetMappedOto(a, ph.Parent.tone, out _));
+                if (alt == null) continue;
+                ph.Parent.GetPhonemeOverride(ph.index).phoneme = alt;
+                n++;
+            }
+        }
+        return n;
+    }
+
     static string Str(JsonElement j, string k) => j.TryGetProperty(k, out var v) && v.ValueKind == JsonValueKind.String ? v.GetString() : "";
 
     static async Task<int> Render(string jobPath, Thread main, TaskScheduler scheduler) {
@@ -164,15 +205,32 @@ static class Program {
             Ustx.Save(ustxPath, project);
         }
 
-        // 발음 나누기 · 구절 만들기가 끝날 때까지 (긴 곡 · DiffSinger 는 오래 걸린다)
-        var graph = OpenUtau.Core.Execution.AppSession.Current.WorkGraph;
-        var deadline = DateTime.Now.AddMinutes(10);
-        while (DateTime.Now < deadline) {
-            var parts = project.parts.OfType<UVoicePart>().Where(p => p.notes.Count > 0).ToList();
-            if (parts.All(p => graph.TryGetRenderPhrases(p.Id, out var ph) && ph.Length > 0)) break;
-            await Task.Delay(300);
+        await WaitPhonemized(project);
+        // 음원에 없는 소리는 렌더에서 빠진다 — 특히 줄 끝 「a R」 이 없으면 소리가 가장 클 때 뚝 끊겨 「툭」 잡음이 난다.
+        // 음원에 있는 비슷한 소리(「a -」 등)로 바꿔 끼우고 다시 발음을 나눈다.
+        int fixedCount = FixMissing(project, singer);
+        if (fixedCount > 0) {
+            project.ValidateFull();
+            DocManager.Inst.ExecuteCmd(new LoadProjectNotification(project));
+            project = DocManager.Inst.Project;
+            await Task.Delay(500);
+            await WaitPhonemized(project);
+            if (!string.IsNullOrEmpty(ustxPath)) Ustx.Save(ustxPath, project);
         }
-        Console.Error.WriteLine("phonemized, rendering");
+        int left = project.parts.OfType<UVoicePart>().Sum(p => p.phonemes.Count(ph => ph.Error));
+        Console.Error.WriteLine($"phonemized (replaced {fixedCount}, still missing {left}), rendering");
+        string dumpPath = Str(job, "dump");
+        if (!string.IsNullOrEmpty(dumpPath)) {  // 진단: 음절마다 고른 음원 소리(oto) · 시각 · 못 찾은 소리
+            var sb = new StringBuilder("lyric\ttone\tphoneme\toto\tpos_ms\tdur_ms\terror\n");
+            foreach (var part in project.parts.OfType<UVoicePart>()) {
+                foreach (var ph in part.phonemes) {
+                    double a = project.timeAxis.TickPosToMsPos(part.position + ph.position);
+                    double b = project.timeAxis.TickPosToMsPos(part.position + ph.End);
+                    sb.Append($"{ph.Parent?.lyric}\t{ph.Parent?.tone}\t{ph.phoneme}\t{ph.oto?.Alias}\t{a:F0}\t{b - a:F0}\t{ph.Error}\n");
+                }
+            }
+            File.WriteAllText(dumpPath, sb.ToString(), new UTF8Encoding(false));
+        }
 
         Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(outPath)));
         if (File.Exists(outPath)) File.Delete(outPath);

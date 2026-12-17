@@ -16,7 +16,9 @@ makeshort · higsmake · makelong 은 `make_song.py` 를 불러 여기와 같은
 ## 만드는 곳
 | | 결과 | 제한 |
 |---|---|---|
+| Lyria 4 | 노래 mp3 (구글 공식 API, `lyria-4`, 최대 5분, 곡 계획 포함) | 요청당 0.10달러 (편집 한 번도) |
 | Gemini | 노래 mp3 (구글 공식 API, Lyria 3.5) | 곡당 0.08달러 |
+| Flow Music | 구글 Flow Music 사이트(Lyria 4)를 ego 브라우저로 조작, 한 번에 2곡까지 mp3 | 내 계정(무료), ego 에서 로그인 필요 |
 | Suno | 한 번에 두 곡 | 크레딧. 요금제에 다운로드가 없으면 곡 링크와 가사를 `.md` 로 저장 |
 | 이 컴퓨터 | 목소리 없는 연주곡 mp3 | 없음 |
 
@@ -62,6 +64,14 @@ Suno 곡 주소는 이번 버전부터 `data/songs.json` 의 `url` 에 남는다
 - **REA**: 임시 크롬으로 `suno.com/discover` 에 접속은 됐지만, Windows 에서 임시 프로필을 지우지 못해(EPERM) 결과 묶음이 저장되지 않았다. 이 세션에서는 REA 가 스킬로 올라와 있지 않아 플러그인 폴더의 CLI 로 돌렸다.
 - **Gemini CLI** 로 「사이트」의 10곳을 조사: 후보는 카드로 나열하고 바로 듣기(Veena 3개 · Suno 2개), 원곡을 덮어쓰지 않고 새 버전으로 분기(Soundtrap · Song Maker · LMMS `-01`), 음절 수 표시로 작사를 돕기. 이 세 가지를 따랐다.
 
+## AI 편집 (내 노래 → 「편집」 → 「AI 편집」 탭, 2026-12-17)
+Lyria 4 (2026-12-15 공개)는 곡을 다시 만들지 않고 고친다. 구간 다시 만들기(시작~끝 시각) · 가사 바꾸기(「문단별 편집」에서 고친 줄) · 악기 하나 바꾸기/빼기/더하기 · 뒤로 늘리기 · 앞에 도입 붙이기 · 커버 · 말로 편집.
+- **Lyria 4 (API, `studio/lyria4.py`)**: Lyria 4 로 만든 곡은 `songs.json` 의 `lyria.id` 로 `previous_interaction_id` 를 이어 "고친 곳 말고는 그대로" 고친다 (55일 동안). 곡 계획(구간 · 시각 · 가사)은 탭에 보여 준다. Lyria 4 가 만들지 않은 곡은 API 가 목소리 든 소리를 받지 않아서, 원곡 − 목소리(demucs, 없으면 간단 분리) 반주를 참고 소리로 보내 새로 부르게 한다 → 원곡과 다른 녹음. 반주에 목소리가 남으면 `prohibited_content` 로 거절된다 (요금 없음).
+- **Flow Music (ego 브라우저, `studio/flowmusic.py`)**: `flow.google.com`(구글 플로우)은 동영상 · 그림용이고 음악은 `flowmusic.app`(Flow Music, 옛 ProducerAI, Lyria 4)에 있다. 공개 API 가 없어 로그인한 ego 브라우저로 「Producer」 대화창을 조작한다: 글을 넣고 Enter → 새 `/song/<id>` 줄이 생기고 길이가 보이면 → More options → Download → MP3 (한 번에 2곡까지). Flow Music 곡은 「Remix」로 붙여 고치고, 다른 곡은 + → Audio 로 원곡을 올린다 (처음 올릴 때 권리 안내 「I agree」는 사람이 ego 창에서 누른다, 3분 기다림). 무료(내 계정). Producer 가 되물으면 그 말을 작업 줄에 보여 준다.
+  - 이 컴퓨터에는 ego 가 둘 떠 있다 (작업표시줄의 ego 「내 ego」 프로필, writebase 가 띄운 ego 「Profile 1 / 현진」). `ego-browser` 는 실행마다 둘 중 하나에 붙는데 Flow Music 로그인은 「Profile 1」 쪽에만 있다 → 열기에 성공한 프로필을 `data/flowmusic.json` 에 기억하고, 다른 쪽에 붙으면 바로 끝내고 다시 실행한다. 로그인 쪽을 바꾸면 이 파일을 지우면 된다.
+  - 시험 (12-17): 30초 피아노 곡 만들기 → Remix 로 "피아노를 첼로로" → 새 곡 mp3 받기까지 됨 (한 번에 10분쯤, 진행 글은 끝날 때 바뀜). 원곡 올리기는 「I agree」를 사람이 눌러야 해서 아직 시험 안 함.
+- 결과는 모두 임시 보관함에 `제목 v2` 로. 원곡은 그대로.
+
 ## 파일로 나누기 (내 노래 → 「편집」 → 「문단별 편집」 맨 위)
 아이콘 6개로 곡을 나눠 받는다: **가사(.txt) · 악보(.pdf) · 악보 편집용(.musicxml) · MIDI(.mid) · 목소리(.wav) · 연주(.wav)**. 임시저장한 문단은 고친 가사 · 새로 부른 소리로, 나머지는 원곡 그대로 나눈다 (임시저장이 없으면 원곡을 그대로 나눔).
 - 목소리 · 연주: 편집 미리듣기가 쓰는 분리를 그대로 쓴다 — 처음엔 numpy 가운데 소리 분리, demucs(htdemucs)가 끝난 뒤에는 그 목소리. 연주 = 원곡 − 원래 목소리, 목소리 + 연주 = 바꿔 부른 곡. 16비트 WAV (3분 곡 하나에 30MB쯤).
@@ -85,6 +95,7 @@ Suno 곡 주소는 이번 버전부터 `data/songs.json` 의 `url` 에 남는다
 3. 아래 아이콘으로 새 목소리 · 합친 곡(.wav, 겹쳐 0.97 을 넘을 곳은 목소리만 줄임) · 연주 · OpenUtau 프로젝트(.ustx — OpenUtau 에서 열어 음 · 표현을 다듬기)를 받는다. Audacity 에서 내보내 「편곡 · Audacity」 탭의 「가져오기」를 누르면 새 버전.
 - **음원 설치**: 「음원 설치 (.zip)」로 음원 zip 을 넣거나 음원 폴더(`MAKEMUSIC_OU_SINGERS`, 기본 `%USERPROFILE%\tools\openutau\Singers`)에 음원마다 폴더로 푼다. 시험한 무료 한국어 음원: [Ggamagwi Korean CVVC](https://pretztea.itch.io/ggamagwi) (Pretztea, 곡에 음원 · 작가 이름을 밝혀야 하고 재배포 금지).
 - **렌더러** (`ou-render/`): OpenUtau.Core 를 그대로 쓰는 화면 없는 .NET 10 프로그램 `OuRender.exe list <음원폴더>` · `render <job.json>`. `ou-render\build.bat` 이 OpenUtau 소스(`%USERPROFILE%\tools\OpenUtau-src`) · .NET 10 SDK(`%USERPROFILE%\tools\dotnet10`)를 받아 `%USERPROFILE%\tools\ou-render` 에 빌드한다 (경로는 `MAKEMUSIC_OU_RENDER`). 시험(12-15, 「Style Korean winter」): 렌더한 소리의 99% 가 음표 구간 안, 음높이 대부분 MIDI 와 같음.
+- **끊김 잡기** (12-15, 「목소리가 깨진다」): ① 음원에 없는 소리는 렌더에서 빠진다 — 발음기는 줄 끝 숨을 `a R` 로 찾는데 Ggamagwi 는 `a -` 라 32곳이 빠져 줄 끝이 뚝 끊겼다 → 렌더러가 음원에 있는 비슷한 소리(`a -` · `a-`, 의→으이/이, 봐→바)로 바꿔 끼운다(.ustx 에도 남음). ② 악보 음표는 원래 목소리의 음높이에서 뽑아 음높이를 놓친 곳이 쉼으로 들어가는데, UTAU 방식은 음표가 끝나면 소리를 그 자리에서 잘라 빈틈마다 「툭」 — 50ms 안쪽 빈틈 14곳 등은 원래 목소리가 소리를 내던 만큼 앞 음표를 늘인다(`openutau.legato`, score.mid 는 그대로). ③ 발음기가 끝소리에 음표 길이의 1/8 만 줘서(0.1초 음표면 12ms) 숨소리가 잘린다 — 뚝 끊기는 곳 앞 40ms 를 부드럽게 줄인다(`openutau.declick`). 3분 곡에서 뚝 끊기는 곳 42 → 1. 긴 모음을 늘인 곳의 높은 배음이 거칠어지는 건 WORLDLINE-R 리샘플러 한계로 남아 있다.
 - 바꾼 줄의 음표는 임시저장 미리듣기와 같은 것(원곡 음 + 줄여 합친 음)이라, 그 줄을 먼저 「이 문단 임시저장」해야 바꾼 가사로 부른다.
 
 ## 편곡 · Audacity 4 (내 노래 → 「편집」 → 「편곡 · Audacity」)
