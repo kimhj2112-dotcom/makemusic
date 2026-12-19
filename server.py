@@ -44,6 +44,7 @@ API
 
 곡 하나씩
   POST /api/song/save       {"file"}  임시 보관함 곡 → 구글 드라이브 music 폴더
+  POST /api/song/rename     {"file", "title"}  목록에 보이는 제목만 바꾼다 (파일 이름 · 임시저장 · 편곡은 그대로 이어진다)
   POST /api/song/delete     {"file"}  임시 보관함 곡은 지우고, 드라이브 곡은 data/trash 로 옮긴다 (되살릴 수 있게)
 """
 import hashlib
@@ -201,7 +202,7 @@ def shelf(folder, prefix):
         m = re.match(r"(\d{4}-\d\d-\d\d) (.+)", p.stem)
         out.append({"file": fid, "src": ("stage/" if prefix else "music/") + name, "saved": not prefix,
                     "draft": (DRAFTS / f"{draft_key(fid)}.json").is_file(),
-                    "title": meta.get("spec", {}).get("title") or (m[2] if m else p.stem),
+                    "title": meta.get("title") or (meta.get("spec") or {}).get("title") or (m[2] if m else p.stem),
                     "date": m[1] if m else datetime.fromtimestamp(st.st_mtime).strftime("%Y-%m-%d"), "t": st.st_mtime,
                     "audio": not is_note, "seconds": 0 if is_note else duration(str(p), st.st_size, st.st_mtime),
                     "labels": meta.get("labels", []), "spec": meta.get("spec"), "url": meta.get("url") or (note["links"] or [""])[0],
@@ -300,7 +301,8 @@ class Handler(SimpleHTTPRequestHandler):
                 active = [j for j in jobs if j["status"] != "done"]
                 done = [j["id"] for j in jobs if j["status"] == "done"]
                 staged = [j["id"] for j in jobs if j["status"] == "done" and j.get("stage")]
-            return self.send_json(200, {"catalog": catalog.public(), "songs": library(), "jobs": active, "done": done, "staged": staged, "folder": str(MUSIC)})
+            return self.send_json(200, {"catalog": catalog.public(), "songs": library(), "jobs": active, "done": done, "staged": staged, "folder": str(MUSIC),
+                                         "features": ["aiedit", "rename"]})  # 화면이 옛 서버를 알아보게
         if path == "/api/draft":
             fid = parse_qs(urlparse(self.path).query).get("file", [""])[0]
             d = load(DRAFTS / f"{draft_key(fid)}.json", None)
@@ -451,6 +453,8 @@ class Handler(SimpleHTTPRequestHandler):
                     return self.send_json(500, {"error": f"편곡 · Audacity 작업 중 예상하지 못한 문제: {e}"})
             if self.path == "/api/song/save":
                 return self.send_json(200, {"file": keep_song(str(b.get("file") or ""))})
+            if self.path == "/api/song/rename":
+                return self.send_json(200, {"title": rename_song(str(b.get("file") or ""), b.get("title"))})
             if self.path == "/api/song/delete":
                 drop_song(str(b.get("file") or ""))
                 return self.send_json(200, {"ok": True})
@@ -505,6 +509,21 @@ def keep_song(fid):
             songs[out.name] = songs.pop(fid)
             save(SONGS_FILE, songs)
     return out.name
+
+
+def rename_song(fid, title):
+    """목록 제목 바꾸기. 파일 이름은 그대로 두어 임시저장 · 편곡 · 편집본 기록이 끊기지 않게 한다."""
+    resolve(fid)
+    title = re.sub(r"\s+", " ", str(title or "")).strip()[:60]
+    if not title:
+        raise Stop("제목을 적어 주세요")
+    with lock:
+        meta = songs.setdefault(fid, {})
+        meta["title"] = title
+        if isinstance(meta.get("spec"), dict):
+            meta["spec"] = {**meta["spec"], "title": title}
+        save(SONGS_FILE, songs)
+    return title
 
 
 def drop_song(fid):

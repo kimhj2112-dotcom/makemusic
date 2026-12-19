@@ -42,6 +42,7 @@ async function api(path, body) {
   const r = await fetch(path, body && { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) })
     .catch(() => { throw new Error("스튜디오가 꺼져 있어요. start.bat을 실행하세요."); });
   const data = await r.json().catch(() => ({}));
+  if (r.status === 404 && body) throw new Error("스튜디오 서버가 옛 버전이라 이 기능이 없어요. start.bat 창을 닫고 다시 실행하세요");
   if (!r.ok) throw new Error(data.error || "요청을 처리하지 못했어요");
   return data;
 }
@@ -265,10 +266,12 @@ function drawSongs() {
     const c = cover(s.title, s.spec?.genre), open = openWords === s.file;
     return `${head}<div class="row" data-file="${esc(s.file)}">
       ${s.audio ? `<button class="cover" ${c} data-play="${i}" aria-label="${esc(s.title)} 재생"><svg><use href="#i-play"/></svg><em>${time(s.seconds)}</em></button>` : `<i class="cover" ${c}></i>`}
-      <div class="info"><b>${esc(s.title)}</b><span>${esc([s.spec ? labelOf("engine", s.spec.engine) : s.audio ? "" : "Suno 링크", s.spec?.parent && "편집본"].filter(Boolean).join(" · "))}</span>
+      <div class="info">${renaming === s.file ? `<input class="rename" data-renamebox="${esc(s.file)}" value="${esc(s.title)}" maxlength="60" aria-label="새 제목">`
+        : `<button type="button" class="title" data-rename="${esc(s.file)}" title="눌러서 제목 바꾸기">${esc(s.title)}</button>`}<span>${esc([s.spec ? labelOf("engine", s.spec.engine) : s.audio ? "" : "Suno 링크", s.spec?.parent && "편집본"].filter(Boolean).join(" · "))}</span>
         <p>${esc([...s.labels, s.spec?.extra].filter(Boolean).join(", "))}</p>
         <div class="acts">${s.lyrics ? `<button data-words="${i}" aria-expanded="${open}">가사</button>` : ""}
           ${s.saved ? `<button disabled class="done">저장됨</button>` : `<button class="keep" data-keep="${esc(s.file)}">저장</button>`}
+          <button data-rename="${esc(s.file)}">제목 수정</button>
           <button data-drop="${esc(s.file)}">삭제</button>
           ${s.audio || s.links.length ? `<button data-edit="${i}">${s.draft ? "편집 이어서" : "편집"}</button>` : ""}
           ${s.spec || s.lyrics ? `<button data-load="${i}">이 설정으로 만들기</button>` : ""}
@@ -276,7 +279,32 @@ function drawSongs() {
       ${open ? `<div class="words">${esc(s.lyrics)}</div>` : ""}`;
   }).join("") || `<p class="empty">${q ? "찾는 노래가 없어요" : "아직 노래가 없어요. 첫 곡을 만들어 보세요."}</p>`;
   mark();
+  const box = renaming && $("#songs [data-renamebox]");
+  if (box) { box.focus(); box.select(); }
 }
+
+// ── 목록에서 바로 제목 바꾸기: 제목(또는 「제목 수정」)을 누르면 입력칸 → Enter 저장 · Esc 취소 · 다른 곳을 누르면 저장 ──
+let renaming = "";
+function startRename(file) { renaming = file; drawSongs(); }
+async function endRename(box, keep) {
+  if (!renaming || box.dataset.done) return;
+  box.dataset.done = "1";
+  const file = renaming, s = songs.find((x) => x.file === file), title = box.value.trim();
+  renaming = "";
+  if (keep && s && title && title !== s.title) {
+    s.title = title; // 서버 답을 기다리지 않고 바로 보이게
+    try { await api("api/song/rename", { file, title }); toast("제목을 바꿨어요"); }
+    catch (err) { toast(err.message); }
+    drawn = ""; refresh();
+  }
+  drawSongs();
+}
+$("#songs").addEventListener("keydown", (e) => {
+  if (!e.target.dataset.renamebox || e.isComposing) return;
+  if (e.key === "Enter") { e.preventDefault(); endRename(e.target, true); }
+  else if (e.key === "Escape") endRename(e.target, false);
+});
+$("#songs").addEventListener("focusout", (e) => { if (e.target.dataset.renamebox) endRename(e.target, true); });
 
 function drawJobs(jobs) {
   $("#jobs").innerHTML = [...jobs].reverse().map((j) => {
@@ -296,10 +324,10 @@ async function refresh() {
     const key = JSON.stringify([st.jobs, st.songs]);
     if (key !== drawn) {
       drawn = key; songs = st.songs || [];
-      drawJobs(st.jobs); drawRecent(); drawSongs();
+      drawJobs(st.jobs); drawRecent(); if (!renaming) drawSongs();
       if (!st.songs) $("#songs").innerHTML = `<p class="empty">구글 드라이브 폴더가 안 보여요 (${esc(st.folder)}). 드라이브 앱을 켜 주세요.</p>`;
     }
-    if (!st.staged && !refresh.warned) { refresh.warned = true; toast("스튜디오 서버가 옛 버전이에요. start.bat 창을 닫고 다시 실행하세요"); }
+    if ((!st.staged || !st.features?.includes("aiedit")) && !refresh.warned) { refresh.warned = true; toast("스튜디오 서버가 옛 버전이에요. start.bat 창을 닫고 다시 실행하세요"); }
     const fresh = seen ? st.done.filter((id) => !seen.has(id)) : [];
     if (fresh.length) toast(fresh.every((id) => (st.staged || []).includes(id)) ? "편집본을 만들었어요. 들어 보고 「저장」을 누르면 드라이브에 저장돼요" : "구글 드라이브 music 폴더에 저장했어요");
     seen = new Set(st.done);
@@ -1392,6 +1420,7 @@ document.addEventListener("click", async (e) => {
     refresh();
   }
   else if (d.play) play(songs[d.play]);
+  else if (d.rename) startRename(d.rename);
   else if (d.words) { const f = songs[d.words].file; openWords = openWords === f ? "" : f; drawSongs(); }
   else if (d.load) {
     const s = songs[d.load], old = s.spec || { voice: lastVoice };
