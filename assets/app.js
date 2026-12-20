@@ -650,7 +650,9 @@ function drawAi() {
     cover: ta("예) 1980년대 시티팝, 펑키한 베이스와 신스"),
     free: ta("예) 두 번째 후렴 뒤에 8마디 브리지를 넣어 줘"),
   }[a.op];
-  $("#aiForm").innerHTML = f;
+  const mine = a.op === "lyrics" || inst() ? [] : aiLines();
+  $("#aiForm").innerHTML = f + (mine.length ? `<p class="desc note">「문단별 편집」에서 고친 가사 ${mine.length}줄도 함께 바꿔 불러요.</p>
+    <div class="pairs">${mine.map(([o, n]) => `<p><s>${esc(o)}</s> → <b>${esc(n)}</b></p>`).join("")}</div>` : "");
   $("#aiPlanBox").hidden = !s.plan;
   $("#aiPlan").textContent = s.plan || "";
   const why = aiCheck();
@@ -664,9 +666,10 @@ async function aiGo() {
   if (aiCheck()) return;
   if (a.via === "lyria4" && !confirm("Lyria 4 API로 고칠까요? 0.10달러가 들어요.")) return;
   a.busy = true; drawAi();
+  const lines = inst() ? [] : aiLines(); // 문단별 편집에서 고친 가사는 어떤 AI 편집이든 함께 반영
   try {
     await api("api/aiedit", { file: E.src.file, via: a.via, op: a.op, text: a.text, start: secs(a.start), end: secs(a.end), seconds: +a.seconds,
-      stem: a.stem, act: a.act, lines: aiLines(), title: $("#aiName").value.trim() });
+      stem: a.stem, act: a.act, lines, lyrics: lines.length ? assemble().lyrics : "", title: $("#aiName").value.trim() });
     toast("AI 편집을 시작했어요. 「내 노래」에서 진행 상황을 볼 수 있어요");
     E.title = nextTitle(E.title); $("#aiName").value = E.title;
     refresh();

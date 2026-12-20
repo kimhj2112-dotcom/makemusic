@@ -16,7 +16,7 @@ API
   POST /api/edit/melodies   {"spec", "lyrics"}      → {"batch", "items"}  멜로디 후보 5개와 미리듣기 (이 컴퓨터, 요금 없음)
   GET  /melody/<묶음>/<n>.mp3                         후보 미리듣기
   POST /api/edit/save       {"file", "spec", "cond"} → 편집본을 만들어 임시 보관함(data/edits)에 둔다 (원곡은 그대로)
-  POST /api/aiedit          {"file", "via": lyria4|flowmusic, "op", "text", "start", "end", "seconds", "stem", "act", "lines", "title"}
+  POST /api/aiedit          {"file", "via": lyria4|flowmusic, "op", "text", "start", "end", "seconds", "stem", "act", "lines", "lyrics", "title"}
                             → Lyria 4(API) 나 Flow Music(ego 브라우저)으로 구간 · 가사 · 늘리기 · 악기 하나 · 커버 · 말로 편집 (임시 보관함에 새 버전)
   GET  /api/draft?file=     문단별 편집 임시저장 읽기
   POST /api/draft/save      {"file", "draft", "group"}  임시저장 + 그 문단 미리듣기 mp3
@@ -1304,11 +1304,11 @@ def ai_edit(b):
         a["act"] = b.get("act") if b.get("act") in ("remove", "swap", "add", "rework") else "rework"
         if a["act"] in ("swap", "rework") and not a["text"]:
             raise Stop("어떻게 바꿀지 적어 주세요 (예: 어쿠스틱 기타로)")
-    if op == "lyrics":
-        a["lines"] = [[str(o).strip()[:200], str(n).strip()[:200]] for o, n in (b.get("lines") or [])[:40]
-                      if isinstance(o, str) and isinstance(n, str) and o.strip() != n.strip()]
-        if not a["lines"]:
-            raise Stop("바뀐 가사 줄이 없어요. 「문단별 편집」에서 가사를 고친 뒤 눌러 주세요")
+    # 「문단별 편집」에서 고친 가사 줄은 어떤 편집이든 함께 반영한다 (말로 편집 · 구간 · 커버 …)
+    a["lines"] = [[str(o).strip()[:200], str(n).strip()[:200]] for o, n in (b.get("lines") or [])[:40]
+                  if isinstance(o, str) and isinstance(n, str) and o.strip() != n.strip()]
+    if op == "lyrics" and not a["lines"]:
+        raise Stop("바뀐 가사 줄이 없어요. 「문단별 편집」에서 가사를 고친 뒤 눌러 주세요")
     if op in ("cover", "free") and not a["text"]:
         raise Stop("어떻게 바꿀지 적어 주세요")
     if path.suffix.lower() not in AUDIO:
@@ -1318,9 +1318,15 @@ def ai_edit(b):
     spec["title"] = (str(b.get("title") or "").strip() or nextver(src["title"]))[:60]
     if not spec.get("lyrics"):
         spec["lyrics"] = src.get("lyrics") or ""
-    if op == "lyrics":  # 새 가사를 곡 정보에도 남긴다
-        for o, n in a["lines"]:
-            spec["lyrics"] = spec["lyrics"].replace(o, n, 1)
+    if a["lines"]:  # 새 가사를 곡 정보에도 남긴다 (새로 부를 때 이 가사로 부른다)
+        full = b.get("lyrics")
+        if isinstance(full, str) and full.strip():
+            spec["lyrics"] = full.strip()[:6000]  # 문단별 편집 화면이 이어 붙인 가사 (되풀이 후렴까지 모두 바뀐 것)
+        else:
+            for o, n in a["lines"]:
+                spec["lyrics"] = spec["lyrics"].replace(o, n)
+    else:
+        a.pop("lines")
     if via == "lyria4":
         a["prev"] = lyria4.chain_of(meta)
         if not a["prev"]:

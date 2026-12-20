@@ -9,6 +9,7 @@ import json
 import os
 import re
 import shutil
+import socket
 import subprocess
 import tempfile
 import threading
@@ -180,6 +181,18 @@ def api_key():
     raise Stop("Gemini API 키가 없어요. 사용자 환경변수 GEMINI_API_KEY에 등록하세요.")
 
 
+def net_fail(e, again="다시 하세요"):
+    """연결 문제 → 알맞은 Stop.
+    urllib 는 요청을 다 보내기 전의 실패(주소 찾기 · 연결 · 보안 연결 · 보내는 중 끊김)를 URLError 로 감싼다 → 구글은 요청을 받지 못했다(요금 없음).
+    그 밖(답을 기다리다 시간 초과 · 답 받는 중 끊김)은 구글이 이미 처리했을 수 있다."""
+    if isinstance(e, urllib.error.URLError):
+        why = e.reason
+        kind = "인터넷 주소를 찾지 못했어요" if isinstance(why, socket.gaierror) else "구글에 연결하지 못했어요"
+        return Stop(f"{kind} ({why}). 요청이 나가지 않아 요금은 없어요. 인터넷 연결을 확인한 뒤 {again}.")
+    return Stop(f"요청은 보냈는데 구글의 답을 끝까지 받지 못했어요 ({e!r}). "
+                f"요금이 나갔을 수 있으니 AI Studio 사용량을 확인한 뒤 {again}.")
+
+
 def lyria(prompt):
     """구글 공식 API 로 노래 만들기 → mp3 바이트. 곡마다 요금이 들어서 실패해도 자동으로 다시 부르지 않는다."""
     req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions",
@@ -197,7 +210,7 @@ def lyria(prompt):
         hint = {403: "키 권한이나 결제 연결을 확인하세요. ", 429: "결제가 연결되지 않았거나 한도를 넘었어요. "}.get(e.code, "")
         raise Stop(f"구글이 거절했어요 ({e.code}). {hint}{msg[:200]}") from None
     except OSError as e:
-        raise Stop(f"구글에서 답을 받지 못했어요 ({e}). 요금이 나갔을 수 있으니 AI Studio 사용량을 확인한 뒤 다시 만드세요.") from None
+        raise net_fail(e, "다시 만드세요") from None
     parts = [c for st in data.get("steps", []) if st.get("type") == "model_output" for c in st.get("content", [])]
     audio = next((c["data"] for c in parts if c.get("type") == "audio" and c.get("data")), None)
     if not audio:

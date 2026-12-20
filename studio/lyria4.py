@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from . import catalog
-from .engines import PENDING, Stop, api_key, dest, into_drive
+from .engines import PENDING, Stop, api_key, dest, into_drive, net_fail
 
 MODEL = "lyria-4"
 PRICE = "0.10달러"
@@ -57,7 +57,7 @@ def call(inp, prev=None):
         hint = {403: "키 권한이나 결제 연결을 확인하세요. ", 429: "결제가 연결되지 않았거나 한도를 넘었어요. "}.get(e.code, "")
         raise Stop(f"구글이 거절했어요 ({e.code}{' ' + code if code else ''}). {hint}{msg[:220]}") from None
     except OSError as e:
-        raise Stop(f"구글에서 답을 받지 못했어요 ({e}). 요금이 나갔을 수 있으니 AI Studio 사용량을 확인한 뒤 다시 하세요.") from None
+        raise net_fail(e) from None
     parts = [c for st in data.get("steps", []) if st.get("type") == "model_output" for c in st.get("content", [])]
     au = next((c for c in reversed(parts) if c.get("type") == "audio" and c.get("data")), None)
     text = "\n".join(c.get("text", "") for c in parts if c.get("type") == "text").strip()
@@ -82,15 +82,29 @@ def new_song_prompt(s):
     return head + f"\nSing in the language of the lyrics. Sing exactly these lyrics.\n\nLyrics:\n{s['lyrics']}"
 
 
-def edit_prompt(a):
-    """편집 한 가지 → 영어 지시문. a = job["aiedit"]."""
+def lyric_pairs(a):
+    return "\n".join(f'- "{o}" -> "{n}"' for o, n in a.get("lines") or [])
+
+
+def edit_prompt(a, with_lines=True):
+    """편집 한 가지 → 영어 지시문. a = job["aiedit"].
+    「가사 바꾸기」가 아니어도 문단별 편집에서 고친 줄(a["lines"])이 있으면 그 줄도 바꿔 부르게 덧붙인다
+    (with_lines=False: 전체 가사를 따로 보내는 경우)."""
+    ask = _edit_prompt(a)
+    if with_lines and a["op"] != "lyrics" and a.get("lines"):
+        ask = (ask + "\n" if ask else "") + ("Also change these lyric lines wherever they are sung, keeping their melody and rhythm; "
+                                             f"every other lyric line stays exactly the same.\n{lyric_pairs(a)}")
+    return ask
+
+
+def _edit_prompt(a):
     op, what = a["op"], (a.get("text") or "").strip()
     if op == "section":
         x, y = mmss(a["start"]), mmss(a["end"])
         return (f"Between {x} and {y}, {what or 'rework this passage with a fresh arrangement'}, "
-                f"while keeping everything before {x} and after {y} identical.")
+                f"while keeping {'the music' if a.get('lines') else 'everything'} before {x} and after {y} identical.")
     if op == "lyrics":
-        pairs = "\n".join(f'- "{o}" -> "{n}"' for o, n in a.get("lines") or [])
+        pairs = lyric_pairs(a)
         return ("Change only these lyric lines. Keep the melody, rhythm, vocal tone and backing track identical; "
                 f"every other line stays exactly the same.\n{pairs}" + (f"\nAlso: {what}" if what else ""))
     if op == "extend":
@@ -103,7 +117,7 @@ def edit_prompt(a):
                "add": f"Add {what or stem} to the arrangement."}.get(a.get("act"), f"Rework only the {stem}: {what}.")
         return act + " Keep every other instrument, the vocals and the timing identical."
     if op == "cover":
-        return f"Restyle the full track as {what}. Keep the lyrics, melody and song structure."
+        return f"Restyle the full track as {what}. Keep the {'other ' if a.get('lines') else ''}lyrics, melody and song structure."
     return what
 
 
@@ -117,7 +131,7 @@ def ref_prompt(a, s):
         lines[0] = "Use this uploaded instrumental as the musical reference for a cover version: keep its chord progression and structure."
         lines.append(f"Restyle it as {a.get('text')}.")
     elif a["op"] not in ("lyrics",):
-        ins = edit_prompt(a)
+        ins = edit_prompt(a, with_lines=False)  # 고친 가사는 아래 전체 가사에 이미 들어 있다
         if ins:
             lines.append(f"Change requested: {ins}")
     if s["voice"] != "none" and s.get("lyrics"):
