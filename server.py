@@ -51,6 +51,7 @@ import hashlib
 import json
 import os
 import shutil
+import subprocess
 import queue
 import re
 import sys
@@ -1194,7 +1195,12 @@ def audacity_post(what, b):
         return {"did": [press(fid, action)], **audacity_state(fid)}
     if what == "folder":
         export_dir(key).mkdir(parents=True, exist_ok=True)
-        os.startfile(export_dir(key))
+        if os.name == "nt":
+            os.startfile(export_dir(key))
+        elif shutil.which("xdg-open"):
+            subprocess.Popen(["xdg-open", str(export_dir(key))])
+        else:
+            raise Stop(f"이 컴퓨터에서는 폴더 창을 열 수 없어요: {export_dir(key)}")
         return {"ok": True}
     if what == "import":
         return {"file": import_export(fid, str(b.get("title") or "").strip()[:60])}

@@ -21,7 +21,7 @@ from pathlib import Path
 
 from . import catalog, synth
 
-MUSIC = Path(os.environ.get("MAKEMUSIC_DIR", "G:/내 드라이브/music"))
+MUSIC = Path(os.environ.get("MAKEMUSIC_DIR", "G:/내 드라이브/music" if os.name == "nt" else Path.home() / "GoogleDrive" / "music"))
 PENDING = Path(__file__).resolve().parent.parent / "data" / "pending"
 STAGE = Path(__file__).resolve().parent.parent / "data" / "edits"  # 편집본은 「저장」을 누르기 전까지 여기에 둔다
 LYRIA = "lyria-3.5"  # 곡당 0.08달러 (2026-12-05) https://aistudio.google.com/docs/pricing
