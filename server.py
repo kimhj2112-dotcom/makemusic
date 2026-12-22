@@ -1405,7 +1405,8 @@ def make_edit(b):
 
 
 class Server(ThreadingHTTPServer):
-    allow_reuse_address = False  # Windows 에서 두 번 켜지는 것을 막는다
+    # Windows 는 SO_REUSEADDR 이면 같은 포트에 두 번 켜져서 끈다. 리눅스는 두 번 켜지지 않으니, 껐다 바로 켤 때 TIME_WAIT 로 막히지 않게 켠다.
+    allow_reuse_address = os.name != "nt"
 
 
 if __name__ == "__main__":

@@ -21,13 +21,14 @@ import numpy as np
 
 SR = 44100
 HOME = Path(os.environ.get("SEEDVC_DIR") or Path.home() / "tools" / "seed-vc")
+PY = HOME / ".venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
 STEPS = int(os.environ.get("SEEDVC_STEPS") or 20)
 lock = threading.Lock()  # 한 번에 하나만 (CPU 를 다 쓴다)
 _busy = set()
 
 
 def available():
-    return (HOME / "svc_batch.py").is_file() and (HOME / ".venv" / "Scripts" / "python.exe").is_file()
+    return (HOME / "svc_batch.py").is_file() and PY.is_file()
 
 
 def _wav(path, y):
@@ -120,7 +121,7 @@ def convert(s, guides, wait=False):
                 spec = s.dir / "svc" / "jobs.json"
                 spec.write_text(json.dumps({"steps": STEPS, "cfg": 0.7, "jobs": jobs}, ensure_ascii=False), encoding="utf-8")
                 env = {**os.environ, "PYTHONIOENCODING": "utf-8", "HF_HUB_DISABLE_SYMLINKS_WARNING": "1"}
-                r = subprocess.run([str(HOME / ".venv" / "Scripts" / "python.exe"), "svc_batch.py", str(spec)], cwd=str(HOME),
+                r = subprocess.run([str(PY), "svc_batch.py", str(spec)], cwd=str(HOME),
                                    capture_output=True, text=True, encoding="utf-8", errors="replace", env=env, timeout=3600)
                 if r.returncode:
                     print("[svc] 실패:", r.stderr[-600:], flush=True)

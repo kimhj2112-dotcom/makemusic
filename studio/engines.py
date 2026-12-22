@@ -23,6 +23,7 @@ from . import catalog, synth
 
 MUSIC = Path(os.environ.get("MAKEMUSIC_DIR", "G:/내 드라이브/music" if os.name == "nt" else Path.home() / "GoogleDrive" / "music"))
 PENDING = Path(__file__).resolve().parent.parent / "data" / "pending"
+KEYS_FILE = Path.home() / ".config" / "makemusic" / "keys.env"  # 리눅스: save-key.sh 가 저장하는 키 (NAME=값 줄, 나만 읽기)
 STAGE = Path(__file__).resolve().parent.parent / "data" / "edits"  # 편집본은 「저장」을 누르기 전까지 여기에 둔다
 LYRIA = "lyria-3.5"  # 곡당 0.08달러 (2026-12-05) https://aistudio.google.com/docs/pricing
 
@@ -176,9 +177,14 @@ def api_key():
                     key = str(winreg.QueryValueEx(k, name)[0]).strip()
             except OSError:
                 pass
+        if not key and KEYS_FILE.is_file():
+            for row in KEYS_FILE.read_text(encoding="utf-8").splitlines():
+                k, _, v = row.partition("=")
+                if k.strip() == name:
+                    key = v.strip().strip("'\"")
         if key:
             return key
-    raise Stop("Gemini API 키가 없어요. 사용자 환경변수 GEMINI_API_KEY에 등록하세요.")
+    raise Stop("Gemini API 키가 없어요. " + ("사용자 환경변수 GEMINI_API_KEY에 등록하세요." if os.name == "nt" else "makemusic 폴더에서 ./save-key.sh 를 실행해 키를 넣어 주세요."))
 
 
 def net_fail(e, again="다시 하세요"):

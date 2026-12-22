@@ -7,6 +7,11 @@
 
 필요한 것: Python 3.12 (`pip install numpy imageio-ffmpeg`), 구글 드라이브 앱, 사용자 환경변수 `GEMINI_API_KEY` (결제가 연결된 프로젝트, 음악용 키를 따로 쓰려면 `GEMINI_MUSIC_KEY`), ego 브라우저에 Suno 로그인(선택), 가사 쓰기용 Claude Code.
 
+### 리눅스
+`./start.sh` → http://localhost:8774. 구글 드라이브 `music` 폴더를 rclone(`gdrive:music`)으로 `~/GoogleDrive/music` 에 붙이고(이미 붙어 있으면 그대로) 서버를 켠다. 폴더 · rclone 이름은 `MAKEMUSIC_DIR` · `MAKEMUSIC_REMOTE` 로 바꾼다. 처음 목록을 읽을 때 곡 길이를 재느라 1분쯤 걸린다.
+API 키는 `./save-key.sh` 로 넣는다 (붙여 넣은 키는 화면에 안 보이고 `~/.config/makemusic/keys.env` 에 나만 읽게 저장, 환경변수가 있으면 그쪽이 먼저).
+리눅스에서 안 되는 것: Heami 음성(Windows 전용 — 키가 없으면 바꾼 가사를 부를 목소리가 없음), Audacity 창 조작, OpenUtau 렌더러(Windows 빌드만), Suno · Flow Music(ego 브라우저 없음).
+
 ## 음악용 API 키
 [AI Studio](https://aistudio.google.com/apikey)에서 새 프로젝트의 키를 복사하고 `save-key.bat` 을 실행하면 사용자 환경변수 `GEMINI_MUSIC_KEY` 에 저장된다. 이 키가 있으면 `GEMINI_API_KEY` 대신 쓴다.
 

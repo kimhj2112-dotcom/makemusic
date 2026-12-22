@@ -16,7 +16,7 @@ import numpy as np
 
 HOME = Path.home()
 SINGERS = Path(os.environ.get("MAKEMUSIC_OU_SINGERS") or HOME / "tools" / "openutau" / "Singers")
-EXE = Path(os.environ.get("MAKEMUSIC_OU_RENDER") or HOME / "tools" / "ou-render" / "OuRender.exe")
+EXE = Path(os.environ.get("MAKEMUSIC_OU_RENDER") or HOME / "tools" / "ou-render" / ("OuRender.exe" if os.name == "nt" else "OuRender"))
 NO_WINDOW = 0x08000000 if os.name == "nt" else 0
 
 
@@ -26,7 +26,7 @@ class Missing(Exception):
 
 def _run(args, timeout):
     if not EXE.is_file():
-        raise Missing(f"OpenUtau 렌더러가 없어요 ({EXE}). makemusic 폴더의 ou-render\\build.bat 을 한 번 실행해 주세요.")
+        raise Missing(f"OpenUtau 렌더러가 없어요 ({EXE}). " + ("makemusic 폴더의 ou-render\\build.bat 을 한 번 실행해 주세요." if os.name == "nt" else "리눅스용은 dotnet 10 으로 ou-render 를 빌드해 MAKEMUSIC_OU_RENDER 에 경로를 적어 주세요."))
     r = subprocess.run([str(EXE), *map(str, args)], capture_output=True, timeout=timeout, creationflags=NO_WINDOW, cwd=str(EXE.parent))
     out = r.stdout.decode("utf-8", "replace")
     err = r.stderr.decode("utf-8", "replace")
