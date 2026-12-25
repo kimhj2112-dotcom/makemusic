@@ -166,25 +166,22 @@ await task.finish({ keep: [] });
 """
 
 
-def api_key():
-    """음악용 키가 따로 있으면 그것을, 없으면 GEMINI_API_KEY. 등록 직후에도 되게 Windows 사용자 환경변수도 읽는다."""
-    for name in ("GEMINI_MUSIC_KEY", "GEMINI_API_KEY"):
-        key = os.environ.get(name, "").strip()
-        if not key and os.name == "nt":
-            import winreg
-            try:
-                with winreg.OpenKey(winreg.HKEY_CURRENT_USER, "Environment") as k:
-                    key = str(winreg.QueryValueEx(k, name)[0]).strip()
-            except OSError:
-                pass
-        if not key and KEYS_FILE.is_file():
-            for row in KEYS_FILE.read_text(encoding="utf-8").splitlines():
-                k, _, v = row.partition("=")
-                if k.strip() == name:
-                    key = v.strip().strip("'\"")
-        if key:
-            return key
-    raise Stop("Gemini API 키가 없어요. " + ("사용자 환경변수 GEMINI_API_KEY에 등록하세요." if os.name == "nt" else "makemusic 폴더에서 ./save-key.sh 를 실행해 키를 넣어 주세요."))
+def paid_api_key(what, cost, detail="", project="makemusic"):
+    """돈이 드는 호출(Lyria 노래 · 편집)용 결제 키. 대시보드에서 승인한 것만 돌려준다 (gemini_gate.py)."""
+    from . import gemini_gate as gate
+    try:
+        return gate.paid_key(project, what, cost, detail=detail)
+    except (gate.NeedApproval, gate.NoKey) as e:
+        raise Stop(str(e)) from None
+
+
+def text_api_key(what):
+    """글 · 분석 · 읽기 음성처럼 무료 등급으로 되는 호출용 무료 키 (결제 키는 쓰지 않는다)."""
+    from . import gemini_gate as gate
+    try:
+        return gate.text_key("makemusic", what)
+    except (gate.NeedApproval, gate.NoKey) as e:
+        raise Stop(str(e)) from None
 
 
 def net_fail(e, again="다시 하세요"):
@@ -199,11 +196,13 @@ def net_fail(e, again="다시 하세요"):
                 f"요금이 나갔을 수 있으니 AI Studio 사용량을 확인한 뒤 {again}.")
 
 
-def lyria(prompt):
-    """구글 공식 API 로 노래 만들기 → mp3 바이트. 곡마다 요금이 들어서 실패해도 자동으로 다시 부르지 않는다."""
+def lyria(prompt, project="makemusic"):
+    """구글 공식 API 로 노래 만들기 → mp3 바이트. 곡마다 요금이 들어서 실패해도 자동으로 다시 부르지 않는다.
+    요금이 드니 대시보드 승인을 먼저 받는다 (없으면 Stop)."""
+    key = paid_api_key("Lyria 노래 1곡", "곡당 약 0.08달러", detail=prompt[:120], project=project)
     req = urllib.request.Request("https://generativelanguage.googleapis.com/v1beta/interactions",
                                  json.dumps({"model": LYRIA, "input": prompt}).encode("utf-8"),
-                                 {"Content-Type": "application/json", "Api-Revision": "2026-05-20", "x-goog-api-key": api_key()})
+                                 {"Content-Type": "application/json", "Api-Revision": "2026-05-20", "x-goog-api-key": key})
     try:
         with urllib.request.urlopen(req, timeout=600) as r:
             data = json.load(r)

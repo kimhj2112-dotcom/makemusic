@@ -220,8 +220,8 @@ def gemini_say(text, path):
     import urllib.error
     import urllib.request
     try:
-        from .engines import api_key
-        key = api_key()
+        from .engines import text_api_key
+        key = text_api_key("가사 읽기 음성(TTS)")  # 무료 키로만. 결제 키 · 승인 없으면 Heami 로 읽는다
     except Exception:
         return False
     body = json.dumps({"contents": [{"parts": [{"text": "Read the following Korean text slowly and clearly, in a calm warm female voice. "

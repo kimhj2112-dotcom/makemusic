@@ -21,7 +21,7 @@ from pathlib import Path
 import numpy as np
 
 from . import catalog
-from .engines import PENDING, Stop, api_key, dest, into_drive, net_fail
+from .engines import PENDING, Stop, dest, into_drive, net_fail, paid_api_key
 
 MODEL = "lyria-4"
 PRICE = "0.10달러"
@@ -38,8 +38,9 @@ def call(inp, prev=None):
     body = {"model": MODEL, "input": inp}
     if prev:
         body["previous_interaction_id"] = prev
+    key = paid_api_key("Lyria 4 노래 만들기 · 편집 1번", f"요청당 약 {PRICE}")  # 승인 없으면 Stop (요금 없음)
     req = urllib.request.Request(URL, json.dumps(body).encode("utf-8"),
-                                 {"Content-Type": "application/json", "Api-Revision": "2026-05-20", "x-goog-api-key": api_key()})
+                                 {"Content-Type": "application/json", "Api-Revision": "2026-05-20", "x-goog-api-key": key})
     try:
         with urllib.request.urlopen(req, timeout=600) as r:
             data = json.load(r)

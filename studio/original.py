@@ -170,9 +170,9 @@ def midi(h):
 
 # ── 가사 줄 시각 (Gemini) ──
 def ask_gemini(path, lines):
-    from .engines import Stop, api_key
+    from .engines import Stop, text_api_key
     try:
-        key = api_key()
+        key = text_api_key("원곡 가사 위치 찾기")  # 무료 키로만 (결제 키는 쓰지 않는다)
     except Stop as e:
         raise Unavailable(str(e)) from None
     data = Path(path).read_bytes()
