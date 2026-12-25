@@ -50,6 +50,7 @@ async function api(path, body) {
 function go(view) {
   if (view !== "edit") stopPreview();
   document.body.dataset.view = view;
+  if (view === "usage") loadUsage();
   $$("nav button").forEach((b) => (b.dataset.go === (view === "edit" ? "songs" : view) ? b.setAttribute("aria-current", "page") : b.removeAttribute("aria-current")));
 }
 
@@ -1434,6 +1435,74 @@ document.addEventListener("click", async (e) => {
     try { await api("api/" + d.act, { id: d.id }); } catch (err) { toast(err.message); }
     refresh();
   }
+});
+
+// ── 제미나이 사용료 (studio/usage.py) ──
+let usageRate = 1450;
+const usd = (v) => `$${(+v || 0).toFixed(2)}`;
+const won = (v) => `약 ${Math.round((+v || 0) * usageRate).toLocaleString("ko-KR")}원`;
+
+function drawUsage(u) {
+  usageRate = u.budget.rate || 1450;
+  $("#uLinkUsage").href = u.links.usage;
+  $("#uLinkBilling").href = u.links.billing;
+  const f = $("#budget");
+  if (document.activeElement?.form !== f) {
+    f.credit.value = u.budget.credit ?? "";
+    f.since.value = u.budget.since || new Date().toLocaleDateString("sv");
+    f.limit.value = u.budget.limit ?? "";
+    f.rate.value = u.budget.rate || "";
+  }
+  const tile = (label, v, sub, warn) => `<div class="tile${warn ? " warn" : ""}"><small>${label}</small><b>${v}</b><span>${sub}</span></div>`;
+  const left = u.left === null
+    ? tile("남은 돈 (어림)", "—", "아래에 잔액을 적으면 보여요")
+    : tile("남은 돈 (어림)", usd(u.left), `${won(u.left)} · ${esc(u.budget.since)} 잔액 ${usd(u.budget.credit)}에서 뺌`, u.left < 1);
+  const limit = u.limit_left === null ? ""
+    : tile("이번 달 예산 남음", usd(u.limit_left), `${won(u.limit_left)} · 예산 ${usd(u.budget.limit)}`, u.limit_left < 0);
+  const pend = u.gate.pending.length ? `<p class="note">승인 기다리는 제미나이 작업 ${u.gate.pending.length}건 — ${u.gate.pending.map((p) => `${esc(p.project)} · ${esc(p.what)} (${esc(p.cost)})`).join(", ")}. 승인은 대시보드의 「제미나이 결제 승인」에서 해요.</p>` : "";
+  const free = u.gate.free_key === false ? `<p class="note">아직 무료 키를 넣지 않았어요. 지금은 글 · 분석 호출도 결제가 붙은 키라 승인을 받아야 해요.</p>` : "";
+  const maybe = u.maybe.n ? `<p class="note">요청은 보냈는데 답을 못 받은 것 ${u.maybe.n}번 (${usd(u.maybe.usd)}) — 요금이 나갔을 수 있어 위 합계에는 넣지 않았어요. AI Studio 사용량에서 확인하세요.</p>` : "";
+  const max = Math.max(...u.months.map((m) => m.usd), 0.01);
+  const rows = (list, cells) => (list.length ? list.map(cells).join("") : `<tr><td colspan="3" class="desc">아직 없어요</td></tr>`);
+  $("#usage").innerHTML = `<div class="tiles">
+      ${tile("이번 달", usd(u.month.usd), `${won(u.month.usd)} · ${u.month.n}번`)}
+      ${tile("오늘", usd(u.today.usd), `${won(u.today.usd)} · ${u.today.n}번`)}
+      ${tile("기록 전체", usd(u.total.usd), `${won(u.total.usd)} · ${u.total.n}번${u.since_log ? ` · ${esc(u.since_log)}부터` : ""}`)}
+      ${left}${limit}
+    </div>
+    ${pend}${free}${maybe}
+    <p class="desc ufoot">무료 키 호출(가사 위치 찾기 · 읽기 음성) 오늘 ${u.free_today}번, 전체 ${u.free_total}번 — 요금 없음. 요금표: Lyria 3.5 곡당 ${usd(u.price.gemini)}, Lyria 4 요청당 ${usd(u.price.lyria4)} (<a href="${esc(u.links.pricing)}" target="_blank" rel="noopener">구글 가격표</a>). ${esc(u.checked)} 기준.</p>
+    <h3>무엇에 썼나</h3>
+    <table class="utable"><thead><tr><th>항목</th><th class="n">횟수</th><th class="n">요금</th></tr></thead><tbody>
+      ${rows(u.by, (b) => `<tr><td>${esc(b.what)}</td><td class="n">${b.n}번</td><td class="n">${usd(b.usd)} · ${won(b.usd)}</td></tr>`)}
+    </tbody></table>
+    <h3>달마다</h3>
+    <table class="utable"><thead><tr><th>달</th><th class="w"></th><th class="n">요금</th></tr></thead><tbody>
+      ${rows(u.months, (m) => `<tr><td>${esc(m.month)}</td><td><i class="bar" style="width:${(m.usd / max) * 100}%" title="${esc(m.month)} ${usd(m.usd)}"></i></td><td class="n">${usd(m.usd)} · ${won(m.usd)}</td></tr>`)}
+    </tbody></table>
+    <h3>최근 기록</h3>
+    <table class="utable"><thead><tr><th>때</th><th>무엇</th><th class="n">요금</th></tr></thead><tbody>
+      ${rows(u.recent, (r) => `<tr><td>${esc((r.t || "").replace("T", " ").slice(0, 16))}</td><td>${esc(r.what)}${r.title ? ` — ${esc(r.title)}` : ""}${r.project && r.project !== "makemusic" ? ` (${esc(r.project)})` : ""}${r.kind === "maybe" ? " · 답 못 받음" : ""}</td><td class="n">${usd(r.usd)}</td></tr>`)}
+    </tbody></table>`;
+}
+
+async function loadUsage() {
+  try { drawUsage(await api("api/usage")); } catch (e) {
+    const old = e.message === "요청을 처리하지 못했어요"; // 옛 서버는 이 주소가 없어 404
+    $("#usage").innerHTML = `<p class="empty">${esc(old ? "스튜디오 서버가 옛 버전이라 사용료를 못 읽어요. start.bat 창을 닫고 다시 실행하세요" : e.message)}</p>`;
+  }
+}
+
+$("#usageReload").addEventListener("click", loadUsage);
+$("#budget").addEventListener("submit", async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget;
+  try {
+    const u = await api("api/usage/budget", { credit: f.credit.value, since: f.since.value, limit: f.limit.value, rate: f.rate.value });
+    document.activeElement?.blur();
+    drawUsage(u);
+    toast("잔액을 적어 뒀어요");
+  } catch (err) { toast(err.message); }
 });
 
 go("home");

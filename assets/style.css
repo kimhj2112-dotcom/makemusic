@@ -32,8 +32,8 @@ h2 { font-size: 18px; font-weight: 600; }
 /* 화면 바꾸기 */
 .home, .maker, .lib { display: none; }
 [data-view=home] .home { display: block; }
-[data-view=create] .maker, [data-view=create] #lib, [data-view=songs] #lib, [data-view=sites] #sitesPage { display: flex; }
-.home, [data-view=songs] #lib, #sitesPage { grid-column: 2 / -1; }
+[data-view=create] .maker, [data-view=create] #lib, [data-view=songs] #lib, [data-view=sites] #sitesPage, [data-view=usage] #usagePage { display: flex; }
+.home, [data-view=songs] #lib, #sitesPage, #usagePage { grid-column: 2 / -1; }
 
 /* 왼쪽 메뉴 */
 .side { display: flex; flex-direction: column; padding: 12px; }
@@ -245,12 +245,12 @@ body:not(.playing) .now { visibility: hidden; }
 @media (max-width: 860px) { /* 휴대폰: 한 번에 한 패널, 메뉴는 맨 아래 */
   body { padding: 0; gap: 0; grid-template: minmax(0, 1fr) auto 60px / minmax(0, 1fr); background: var(--panel); }
   .panel, .side { border-radius: 0; }
-  .panel.panel, [data-view=songs] #lib { grid-area: 1 / 1; }
+  .panel.panel, [data-view=songs] #lib, #sitesPage, #usagePage { grid-area: 1 / 1; }
   [data-view=create] #lib, [data-view=edit] #lib { display: none; }
   .side { grid-area: 3 / 1; padding: 4px 8px; border-top: 1px solid var(--line); }
   .side .drive { display: none; }
-  nav { grid-template-columns: repeat(4, 1fr); }
-  .side nav span { display: block; font-size: 12px; }
+  nav { grid-template-columns: repeat(5, 1fr); }
+  .side nav span { display: block; font-size: 12px; white-space: nowrap; }
   .side nav button { flex-direction: column; gap: 2px; border-radius: 14px; height: 52px; }
   .home { padding: 0 16px 32px; }
   .find { right: 16px; }
@@ -401,3 +401,29 @@ code.path { display: block; font-size: 12px; word-break: break-all; background: 
 .busyline:empty { display: none; }
 .busyline::before { content: ""; display: inline-block; width: 10px; height: 10px; margin-right: 8px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; animation: spin .8s linear infinite; vertical-align: -1px; }
 @keyframes spin { to { transform: rotate(360deg); } }
+
+/* 제미나이 사용료 */
+#usagePage .list > * { margin-inline: 12px; }
+#usagePage .list > .desc { padding: 0 0 12px; }
+#usagePage a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+.ghost { height: 34px; padding: 0 14px; border: 1px solid var(--line); border-radius: 99px; color: var(--sub); }
+.ghost:hover { background: var(--pill); color: var(--ink); }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 8px; margin-bottom: 16px; }
+.tile { background: var(--card); border-radius: 12px; padding: 14px 16px; }
+.tile small { display: block; color: var(--sub); font-size: 13px; }
+.tile b { display: block; font-size: 26px; font-weight: 600; letter-spacing: -.02em; font-variant-numeric: tabular-nums; margin: 2px 0; }
+.tile span { color: var(--dim); font-size: 12px; }
+.tile.warn b { color: #ffb17a; }
+.note { background: #ffffff0d; border: 1px solid var(--line); border-radius: 12px; padding: 10px 14px; margin-bottom: 12px; color: #d6d4cf; }
+.utable { width: calc(100% - 24px); border-collapse: collapse; margin-bottom: 12px; font-variant-numeric: tabular-nums; }
+.utable th, .utable td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); font-weight: 400; }
+.utable th { color: var(--sub); font-size: 12px; }
+.utable .n { text-align: right; white-space: nowrap; }
+.utable .bar { display: block; height: 8px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--pink); }
+.budget { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px; align-items: end; margin-bottom: 24px; }
+.budget label { display: grid; gap: 4px; color: var(--sub); font-size: 13px; }
+.budget input { background: var(--pill); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--ink); }
+.budget input:focus { border-color: #77757a; }
+#usagePage .ufoot { padding: 0 0 12px; }
+.utable th.w { width: 50%; }
+.utable td:first-child { white-space: nowrap; }

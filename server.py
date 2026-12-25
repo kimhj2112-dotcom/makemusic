@@ -5,6 +5,8 @@
 
 API
   GET  /api/state           고를 항목 · 노래 목록 · 작업 목록
+  GET  /api/usage           제미나이 사용료(이 PC) · 남은 돈 어림 · 승인 기다리는 것 (studio/usage.py)
+  POST /api/usage/budget    {"credit", "since", "rate", "limit"}  AI Studio 에서 본 잔액 · 그 날짜 · 환율 · 한 달 예산 적어 두기
   GET  /music/<파일>         구글 드라이브 music 폴더의 노래 재생
   POST /api/lyrics          {"topic", "spec"}  → {"title", "lyrics"}
   POST /api/make            {"topic", "spec"}  → 작업 줄에 추가 (한 번에 하나씩 만든다)
@@ -66,7 +68,7 @@ from urllib.parse import parse_qs, quote, unquote, urlparse
 
 import time
 
-from studio import arrange, audacity, catalog, engines, lyria4, melody, openutau, original, score, synth
+from studio import arrange, audacity, catalog, engines, lyria4, melody, openutau, original, score, synth, usage
 from studio.engines import MUSIC, STAGE, Stop
 
 ROOT = Path(__file__).resolve().parent
@@ -303,7 +305,9 @@ class Handler(SimpleHTTPRequestHandler):
                 done = [j["id"] for j in jobs if j["status"] == "done"]
                 staged = [j["id"] for j in jobs if j["status"] == "done" and j.get("stage")]
             return self.send_json(200, {"catalog": catalog.public(), "songs": library(), "jobs": active, "done": done, "staged": staged, "folder": str(MUSIC),
-                                         "features": ["aiedit", "rename"]})  # 화면이 옛 서버를 알아보게
+                                         "features": ["aiedit", "rename", "usage"]})  # 화면이 옛 서버를 알아보게
+        if path == "/api/usage":  # 제미나이 사용료 · 남은 돈(어림)
+            return self.send_json(200, usage.summary())
         if path == "/api/draft":
             fid = parse_qs(urlparse(self.path).query).get("file", [""])[0]
             d = load(DRAFTS / f"{draft_key(fid)}.json", None)
@@ -420,6 +424,12 @@ class Handler(SimpleHTTPRequestHandler):
                 return self.send_json(201, make_edit(b))
             if self.path == "/api/aiedit":
                 return self.send_json(201, ai_edit(b))
+            if self.path == "/api/usage/budget":
+                try:
+                    usage.set_budget(b)
+                except ValueError as e:
+                    raise Stop(f"잔액 · 날짜를 알아보지 못했어요 ({e})") from None
+                return self.send_json(200, usage.summary())
             if self.path == "/api/draft/save":
                 return self.send_json(200, save_draft(b))
             if self.path == "/api/draft/listen":

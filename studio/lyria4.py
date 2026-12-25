@@ -20,7 +20,7 @@ from pathlib import Path
 
 import numpy as np
 
-from . import catalog
+from . import catalog, usage
 from .engines import PENDING, Stop, dest, into_drive, net_fail, paid_api_key
 
 MODEL = "lyria-4"
@@ -58,6 +58,8 @@ def call(inp, prev=None):
         hint = {403: "키 권한이나 결제 연결을 확인하세요. ", 429: "결제가 연결되지 않았거나 한도를 넘었어요. "}.get(e.code, "")
         raise Stop(f"구글이 거절했어요 ({e.code}{' ' + code if code else ''}). {hint}{msg[:220]}") from None
     except OSError as e:
+        if not isinstance(e, urllib.error.URLError):  # 구글이 처리했을 수 있다
+            usage.record("maybe", "Lyria 4 노래 · 편집", 0.10)
         raise net_fail(e) from None
     parts = [c for st in data.get("steps", []) if st.get("type") == "model_output" for c in st.get("content", [])]
     au = next((c for c in reversed(parts) if c.get("type") == "audio" and c.get("data")), None)
@@ -65,6 +67,7 @@ def call(inp, prev=None):
     if not au:
         errs = "; ".join(str(x.get("code") or x.get("message") or x) for x in data.get("errors") or [])
         raise Stop("Lyria 4 가 곡을 내놓지 않았어요 (막힌 요청은 요금 없음). " + (errs or text or str(data.get("status") or ""))[:250])
+    usage.record("paid", "Lyria 4 노래 · 편집", 0.10)
     return {"id": data.get("id", ""), "audio": base64.b64decode(au["data"]), "mime": au.get("mime_type", "audio/mpeg"), "text": text[:6000]}
 
 

@@ -19,7 +19,7 @@ import urllib.request
 from datetime import date
 from pathlib import Path
 
-from . import catalog, synth
+from . import catalog, synth, usage
 
 MUSIC = Path(os.environ.get("MAKEMUSIC_DIR", "G:/내 드라이브/music" if os.name == "nt" else Path.home() / "GoogleDrive" / "music"))
 PENDING = Path(__file__).resolve().parent.parent / "data" / "pending"
@@ -179,7 +179,9 @@ def text_api_key(what):
     """글 · 분석 · 읽기 음성처럼 무료 등급으로 되는 호출용 무료 키 (결제 키는 쓰지 않는다)."""
     from . import gemini_gate as gate
     try:
-        return gate.text_key("makemusic", what)
+        key = gate.text_key("makemusic", what)
+        usage.record("free", what)
+        return key
     except (gate.NeedApproval, gate.NoKey) as e:
         raise Stop(str(e)) from None
 
@@ -215,12 +217,15 @@ def lyria(prompt, project="makemusic"):
         hint = {403: "키 권한이나 결제 연결을 확인하세요. ", 429: "결제가 연결되지 않았거나 한도를 넘었어요. "}.get(e.code, "")
         raise Stop(f"구글이 거절했어요 ({e.code}). {hint}{msg[:200]}") from None
     except OSError as e:
+        if not isinstance(e, urllib.error.URLError):  # 구글이 처리했을 수 있다
+            usage.record("maybe", "Lyria 3.5 노래", 0.08, project)
         raise net_fail(e, "다시 만드세요") from None
     parts = [c for st in data.get("steps", []) if st.get("type") == "model_output" for c in st.get("content", [])]
     audio = next((c["data"] for c in parts if c.get("type") == "audio" and c.get("data")), None)
     if not audio:
         said = " ".join(c.get("text", "") for c in parts if c.get("type") == "text")
         raise Stop("곡이 나오지 않았어요. " + (said or str(data.get("status") or ""))[:250])
+    usage.record("paid", "Lyria 3.5 노래", 0.08, project)
     return base64.b64decode(audio)
 
 
